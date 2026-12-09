@@ -522,76 +522,55 @@ Deeper write-ups live in [docs/technical-details.md](docs/technical-details.md):
 ai-data-analyst-agent/
 │
 ├── app/
-│   ├── __init__.py
-│   ├── main.py
+│   ├── main.py                    # Streamlit entry point
 │   ├── config.py
-│   │
 │   ├── core/
-│   │   ├── __init__.py
 │   │   ├── agent.py
 │   │   ├── chart_generator.py
 │   │   ├── data_loader.py
 │   │   ├── data_profiler.py
+│   │   ├── disk_dataset.py
 │   │   ├── execution_preparation.py
-│   │   ├── numeric_preparation.py
-│   │   ├── semantic_checks.py
 │   │   ├── explainer.py
 │   │   ├── llm_client.py
+│   │   ├── numeric_preparation.py
 │   │   ├── query_planner.py
+│   │   ├── semantic_checks.py
 │   │   └── sql_executor.py
-│   │
 │   ├── models/
-│   │   ├── __init__.py
 │   │   └── schemas.py
-│   │
 │   ├── prompts/
-│   │   ├── __init__.py
 │   │   └── query_planner.py
-│   │
 │   ├── ui/
 │   │   ├── analysis.py
 │   │   └── styles.css
-│   │
 │   └── utils/
-│       ├── __init__.py
 │       ├── analysis_capacity.py
+│       ├── dataset_resources.py
 │       ├── logger.py
-│       └── security.py
+│       ├── prompt_budget.py
+│       ├── request_budget.py
+│       ├── security.py            # SQLGlot SQL validator
+│       └── temporary_storage.py
 │
-├── data/
-│   └── sample/
-│       └── .gitkeep
-│
-├── tests/
-│   ├── .gitkeep
-│   ├── test_agent.py
-│   ├── test_analysis_capacity.py
-│   ├── test_config.py
-│   ├── test_chart_generator.py
-│   ├── test_data_loader.py
-│   ├── test_data_profiler.py
-│   ├── test_execution_preparation.py
-│   ├── test_review_regressions.py
-│   ├── test_explainer.py
-│   ├── test_llm_client.py
-│   ├── test_query_planner.py
-│   ├── test_schemas.py
-│   ├── test_security.py
-│   ├── test_sql_executor.py
-│   └── test_ui_error_handling.py
+├── tests/                         # 22 test modules
+│   └── fixtures/                  # synthetic CSV + offline evaluation cases
 │
 ├── charts/ai-data-analyst-agent/  # Helm chart
-├── k8s/                       # Kubernetes manifests (Kustomize)
-├── docs/images/               # README screenshots and demo GIF
-├── scripts/                   # CI helpers (dependency advisory check)
-├── .github/workflows/         # CI, image publishing, hosted health probe
+├── k8s/                           # Kubernetes manifests (Kustomize)
+├── docs/                          # technical details, screenshots, demo GIF
+├── scripts/                       # CI helpers: dependency advisory check, hosted health probe
+├── data/sample/                   # placeholder; real datasets are never committed
+├── .github/                       # CI, health probe, Dependabot, issue/PR templates
 ├── .streamlit/config.toml
 ├── .env.example
 ├── .dockerignore
 ├── Dockerfile
 ├── docker-compose.yml
 ├── CHANGELOG.md
+├── CONTRIBUTING.md
 ├── OPERATIONS.md
+├── SECURITY.md
 ├── pytest.ini
 ├── requirements.txt
 └── README.md
@@ -905,10 +884,11 @@ Useful manual checks include replacing an uploaded CSV with another file of
 the same name, clearing the active dataset, an unavailable Groq service,
 and a query that reaches the configured result limit.
 
-GitHub Actions runs automatically on every push and pull request. It executes
-the test suite with the coverage floor, builds the Docker image, starts the
-container, and waits for Docker to report it as healthy. Pushes to `main` and
-version tags then publish the image to GHCR.
+GitHub Actions runs on every pull request and on pushes to `main` and
+version tags. It runs the test suite with the coverage floor on Python 3.11
+and 3.12, builds the Docker image, starts the container and waits for Docker
+to report it as healthy, and validates the Kustomize, Compose and Helm files.
+Pushes to `main` and version tags then publish the image to GHCR.
 
 ---
 
@@ -1036,6 +1016,14 @@ easier to reason about, test and extend.
 
 ---
 
+## 🤝 Contributing and security
+
+Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Please report security problems privately as described in
+[SECURITY.md](SECURITY.md), not in a public issue.
+
+---
+
 ## 👨‍💻 Author
 
 **Sayantan Chaklader**
@@ -1059,7 +1047,7 @@ code.**
 - CI runs the test suite with a 70% coverage floor, an OSV dependency check,
   a Docker build and health check, Kustomize and Helm validation, and image
   publishing. A separate workflow probes the hosted app every 30 minutes
-  without credentials or AI calls. Run `pytest -q` for current local results.
+  without credentials or AI calls (a sleeping app is reported as a warning). Run `pytest -q` for current local results.
 - A manual live check with the bundled synthetic CSV returned the expected
   answer, and the password gate was checked independently. This is a smoke
   check, not a model-accuracy evaluation: offline fixtures use fixed model

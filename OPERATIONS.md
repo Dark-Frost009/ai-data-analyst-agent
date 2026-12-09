@@ -8,8 +8,9 @@ readiness. The default 100 MB ceiling is subject to actual host resources.
 ## Release and configuration
 
 The hosted app tracks `main`, with entry point `app/main.py`. Run the full test
-suite before pushing and require both GitHub jobs (tests and Docker health) to
-pass. Streamlit may deploy a push before CI finishes; revert the release if a
+suite before pushing. Branch protection on `main` requires the Python 3.11
+tests and the Docker health job; the Python 3.12 tests, Kubernetes/Compose
+and Helm validation jobs must also pass before the image is published. Streamlit may deploy a push before CI finishes; revert the release if a
 required job fails. For stricter release gating, move the app to a protected
 release branch after an owner configures branch protection.
 
@@ -60,7 +61,11 @@ before the application's limits can run.
 ## Monitoring
 
 The Deployment availability workflow checks `/_stcore/health` every 30 minutes
-and can be run manually. It uses no credentials or AI requests. GitHub scheduled
+and can be run manually. It uses no credentials or AI requests. Community
+Cloud puts the app to sleep after a period without visitors; a sleeping app
+cannot answer the probe, so that case (a 4xx answer or a redirect away from
+the app) is reported as a warning annotation and the run passes. Server
+errors, timeouts and connection failures fail the run. GitHub scheduled
 jobs can be delayed or disabled; review the Actions tab and configure your
 existing GitHub notification preferences for failed runs. This is an
 availability probe, not an SLA or a test of Groq, authentication, or SQL answers.
@@ -97,7 +102,8 @@ is no longer held. Active processes are skipped. Legacy unmarked temporary
 folders are not deleted automatically. Query timeouts retain data until their
 worker has stopped. Uploaded data are temporary, so users must keep originals.
 
-Dependabot already checks Python, GitHub Actions and Docker updates weekly.
+Dependabot already checks Python, GitHub Actions and Docker updates weekly,
+grouping each ecosystem into one pull request.
 CI checks installed application/test dependencies against OSV and fails on
 known advisories (pip/setuptools build tooling excluded). A failed or unavailable
 advisory service also fails the check; investigate before releasing.
@@ -110,6 +116,9 @@ Sources: [Streamlit resource guidance](https://docs.streamlit.io/knowledge-base/
 
 
 ## Release verification (October 2, 2026)
+
+*Historical record. The pins below have since moved (see `requirements.txt`
+and `CHANGELOG.md`); re-run the checks for the current revision.*
 
 The patched dependency environment passed **468 tests**, with **89.12% coverage**
 in the actual repository. The OSV check reported no known advisories in 59
