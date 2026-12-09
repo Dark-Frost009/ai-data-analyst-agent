@@ -1,0 +1,39 @@
+# Non-secret runtime settings. Mirrors .env.example; values are read by
+# app/config.py. Secrets (GROQ_API_KEY, APP_ACCESS_PASSWORD) are NOT here —
+# see the "Kubernetes" section of the README for creating the Secret.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ai-data-analyst-config
+data:
+  APP_ENV: "production"
+  LOG_LEVEL: "INFO"
+
+  LLM_PROVIDER: "groq"
+  LLM_MODEL_ID: "openai/gpt-oss-20b"
+  LLM_CONNECT_TIMEOUT_SECONDS: "5"
+  LLM_READ_TIMEOUT_SECONDS: "45"
+
+  MAX_UPLOAD_SIZE_MB: "100"
+  MAX_DATASET_ROWS: "100000"
+  MAX_DATASET_COLUMNS: "200"
+  MAX_DATASET_MEMORY_MB: "128"
+  MAX_TOTAL_DATASET_MEMORY_MB: "256"
+  MAX_QUESTION_CHARS: "2000"
+  MAX_PROMPT_CHARS: "48000"
+  MAX_SAMPLE_VALUE_CHARS: "256"
+  MAX_QUERY_RESULT_ROWS: "10000"
+  QUERY_TIMEOUT_SECONDS: "30"
+  MAX_CONCURRENT_ANALYSES: "1"
+
+  DUCKDB_MEMORY_LIMIT: "512MB"
+  DUCKDB_THREAD_LIMIT: "2"
+
+  MAX_DISK_DATASET_ROWS: "2000000"
+  MAX_DATASET_DISK_MB: "512"
+  MAX_TOTAL_DATASET_DISK_MB: "1024"
+  DATASET_LOAD_TIMEOUT_SECONDS: "180"
+
+  # This budget is PER POD. With the HPA's maxReplicas=3 the cluster can
+  # send up to 3x this many Groq requests per hour. Lower it if you scale out.
+  MAX_LLM_REQUESTS_PER_HOUR: "60"

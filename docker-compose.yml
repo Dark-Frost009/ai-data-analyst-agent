@@ -1,0 +1,23 @@
+# Local run that mirrors the Kubernetes hardening:
+#   cp .env.example .env   # fill in GROQ_API_KEY and APP_ACCESS_PASSWORD
+#   docker compose up --build
+# Then open http://localhost:8501
+services:
+  app:
+    build: .
+    image: ai-data-analyst-agent:local
+    ports:
+      - "8501:8501"
+    env_file: .env
+    environment:
+      APP_ENV: production
+    read_only: true
+    tmpfs:
+      - /tmp:size=1536m,mode=1777
+      - /home/appuser/.streamlit:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 2g
+    restart: unless-stopped
