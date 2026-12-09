@@ -70,3 +70,111 @@ jobs:
       - name: Show container logs after failure
         if: failure()
         run: docker logs ai-data-analyst-agent
+
+  k8s-validate:
+    name: Kubernetes manifests
+    runs-on: ubuntu-latest
+
+    env:
+      KUSTOMIZE_VERSION: v5.8.3
+      KUBECONFORM_VERSION: v0.8.0
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install kustomize and kubeconform
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" \
+            | tar -xz -C "$HOME/.local/bin" kustomize
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C "$HOME/.local/bin" kubeconform
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Build Kustomize overlay
+        run: kustomize build k8s/ > rendered.yaml
+
+      # ingress.yaml is optional and not listed in kustomization.yaml,
+      # so it is validated on its own alongside the rendered output.
+      - name: Validate manifests against Kubernetes schemas
+        run: kubeconform -strict -summary -output text rendered.yaml k8s/ingress.yaml
+
+      - name: Validate Docker Compose file
+        shell: bash
+        run: |
+          # docker-compose.yml reads .env, which is never committed.
+          touch .env
+          docker compose -f docker-compose.yml config --quiet
+
+  publish-image:
+    name: Publish image to GHCR
+    # Only after every check above passes, and only for main or a version tag.
+    needs: [test, docker-build, k8s-validate]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io with GITHUB_TOKEN
+      id-token: write # sign the build provenance attestation
+      attestations: write
+
+    env:
+      # GHCR image names must be lowercase.
+      IMAGE_NAME: ghcr.io/dark-frost009/ai-data-analyst-agent
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # main      -> :main, :latest, :sha-<short>
+      # tag v1.2.3 -> :1.2.3, :1.2, :1, :sha-<short>
+      - name: Compute image tags and labels
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
+            type=sha
+          labels: |
+            org.opencontainers.image.title=AI Data Analyst Agent
+
+      - name: Build and push
+        id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
