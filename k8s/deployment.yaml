@@ -1,0 +1,111 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-data-analyst
+  labels:
+    app.kubernetes.io/name: ai-data-analyst
+    app.kubernetes.io/component: web
+spec:
+  replicas: 1 # The HPA takes over scaling once applied.
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ai-data-analyst
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0 # Keep the old pod serving until the new one is ready.
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ai-data-analyst
+        app.kubernetes.io/component: web
+    spec:
+      automountServiceAccountToken: false # The app never calls the Kubernetes API.
+      # Long enough for an in-flight analysis (45 s LLM read + 30 s query) to finish.
+      terminationGracePeriodSeconds: 90
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001 # Matches the appuser created in the Dockerfile.
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          # Overridden by the `images:` block in kustomization.yaml.
+          image: ai-data-analyst-agent:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8501
+          envFrom:
+            - configMapRef:
+                name: ai-data-analyst-config
+          env:
+            # The pod refuses to start if the Secret or a key is missing,
+            # rather than running with a locked or broken app.
+            - name: GROQ_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ai-data-analyst-secrets
+                  key: GROQ_API_KEY
+            - name: APP_ACCESS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ai-data-analyst-secrets
+                  key: APP_ACCESS_PASSWORD
+          # Sizing: DuckDB 512 MB + DataFrame reservation 256 MB + Streamlit,
+          # pandas and in-memory uploads (up to 100 MB) on top.
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+              ephemeral-storage: 256Mi
+            limits:
+              memory: 2Gi
+              ephemeral-storage: 2Gi
+          # Streamlit's built-in health endpoint (same one the Dockerfile
+          # HEALTHCHECK uses; Kubernetes ignores HEALTHCHECK, so it's repeated here).
+          startupProbe:
+            httpGet:
+              path: /_stcore/health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30 # Up to 60 s to boot.
+          readinessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            # Large uploads are spooled to tempfile.gettempdir() (= /tmp);
+            # see app/utils/temporary_storage.py.
+            - name: tmp
+              mountPath: /tmp
+            # Streamlit may write per-user state under ~/.streamlit.
+            - name: streamlit-home
+              mountPath: /home/appuser/.streamlit
+      volumes:
+        - name: tmp
+          emptyDir:
+            # MAX_TOTAL_DATASET_DISK_MB (1024) plus headroom.
+            sizeLimit: 1536Mi
+        - name: streamlit-home
+          emptyDir:
+            sizeLimit: 16Mi
