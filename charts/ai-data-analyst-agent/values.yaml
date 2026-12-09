@@ -1,0 +1,196 @@
+# Default values for ai-data-analyst-agent. They mirror the k8s/ Kustomize
+# base; see the "Helm chart" section of the README for usage.
+
+image:
+  # Published by the publish-image CI job (.github/workflows/ci.yml).
+  repository: ghcr.io/dark-frost009/ai-data-analyst-agent
+  # Defaults to the chart's appVersion. Pin a release or sha- tag; avoid latest.
+  tag: ""
+  # Optional digest (sha256:...). When set it takes precedence over tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+# Only needed if the GHCR package is private, e.g. [{name: ghcr-pull}].
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Ignored while autoscaling.enabled is true (the HPA owns the replica count).
+replicaCount: 1
+revisionHistoryLimit: 3
+
+# Credentials are never stored in the chart or its values. Create the Secret
+# yourself before installing (see README), then point the chart at it.
+existingSecret:
+  name: ai-data-analyst-secrets
+  # Key in the Secret -> environment variable in the pod.
+  keys:
+    groqApiKey: GROQ_API_KEY
+    appAccessPassword: APP_ACCESS_PASSWORD
+
+# Non-secret runtime settings, rendered into a ConfigMap and loaded with
+# envFrom. Mirrors .env.example; values are read by app/config.py. Changing
+# any value rolls the pods (the ConfigMap checksum is a pod annotation).
+config:
+  APP_ENV: "production"
+  LOG_LEVEL: "INFO"
+
+  LLM_PROVIDER: "groq"
+  LLM_MODEL_ID: "openai/gpt-oss-20b"
+  LLM_CONNECT_TIMEOUT_SECONDS: "5"
+  LLM_READ_TIMEOUT_SECONDS: "45"
+
+  MAX_UPLOAD_SIZE_MB: "100"
+  MAX_DATASET_ROWS: "100000"
+  MAX_DATASET_COLUMNS: "200"
+  MAX_DATASET_MEMORY_MB: "128"
+  MAX_TOTAL_DATASET_MEMORY_MB: "256"
+  MAX_QUESTION_CHARS: "2000"
+  MAX_PROMPT_CHARS: "48000"
+  MAX_SAMPLE_VALUE_CHARS: "256"
+  MAX_QUERY_RESULT_ROWS: "10000"
+  QUERY_TIMEOUT_SECONDS: "30"
+  MAX_CONCURRENT_ANALYSES: "1"
+
+  DUCKDB_MEMORY_LIMIT: "512MB"
+  DUCKDB_THREAD_LIMIT: "2"
+
+  MAX_DISK_DATASET_ROWS: "2000000"
+  MAX_DATASET_DISK_MB: "512"
+  MAX_TOTAL_DATASET_DISK_MB: "1024"
+  DATASET_LOAD_TIMEOUT_SECONDS: "180"
+
+  # PER POD. With autoscaling.maxReplicas=3 the cluster can send up to 3x
+  # this many Groq requests per hour. Lower it if you scale out.
+  MAX_LLM_REQUESTS_PER_HOUR: "60"
+
+# Extra environment variables for the app container (list of EnvVar).
+extraEnv: []
+
+podAnnotations: {}
+podLabels: {}
+
+# Long enough for an in-flight analysis (45 s LLM read + 30 s query) to finish.
+terminationGracePeriodSeconds: 90
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001 # Matches the appuser created in the Dockerfile.
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+# Sizing: DuckDB 512 MB + DataFrame reservation 256 MB + Streamlit, pandas
+# and in-memory uploads (up to 100 MB) on top.
+resources:
+  requests:
+    cpu: 500m
+    memory: 1Gi
+    ephemeral-storage: 256Mi
+  limits:
+    memory: 2Gi
+    ephemeral-storage: 2Gi
+
+# Streamlit's built-in health endpoint (the Dockerfile HEALTHCHECK uses it too).
+probes:
+  startup:
+    httpGet:
+      path: /_stcore/health
+      port: http
+    periodSeconds: 2
+    failureThreshold: 30 # Up to 60 s to boot.
+  readiness:
+    httpGet:
+      path: /_stcore/health
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+  liveness:
+    httpGet:
+      path: /_stcore/health
+      port: http
+    periodSeconds: 20
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+# The root filesystem is read-only, so these emptyDirs are the only writable
+# paths. Large uploads spill to /tmp (app/utils/temporary_storage.py).
+tmpVolume:
+  sizeLimit: 1536Mi # MAX_TOTAL_DATASET_DISK_MB (1024) plus headroom.
+streamlitHomeVolume:
+  sizeLimit: 16Mi
+
+service:
+  type: ClusterIP
+  port: 80
+  # Streamlit keeps each user's session in one pod's memory; pin clients to
+  # a pod so a websocket reconnect lands on the pod that has their session.
+  sessionAffinity: ClientIP
+  sessionAffinityTimeoutSeconds: 10800
+  annotations: {}
+
+autoscaling:
+  # Needs metrics-server in the cluster.
+  enabled: true
+  minReplicas: 1
+  # Kept small on purpose: every replica adds its own LLM request budget.
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 70
+  behavior:
+    scaleDown:
+      # Scaling down kills a pod and every session on it; be patient.
+      stabilizationWindowSeconds: 600
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 300
+
+# Enforced only if the cluster's network plugin supports NetworkPolicy.
+networkPolicy:
+  enabled: true
+  # Only port 8501 in. Leave empty to allow any source, or restrict it with
+  # NetworkPolicyPeer entries (e.g. the ingress controller's namespace).
+  ingressFrom: []
+  # DNS and HTTPS (the LLM provider) out; nothing else leaves the pod.
+  egressPorts:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
+    - port: 443
+      protocol: TCP
+
+# Optional. The default annotations are for ingress-nginx; other controllers
+# need their own equivalents for cookie affinity, upload size and long
+# websocket timeouts.
+ingress:
+  enabled: false
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/affinity: "cookie"
+    nginx.ingress.kubernetes.io/session-cookie-name: "analyst-route"
+    nginx.ingress.kubernetes.io/session-cookie-max-age: "10800"
+    nginx.ingress.kubernetes.io/proxy-body-size: "110m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+  hosts:
+    - host: analyst.local
+      paths:
+        - path: /
+          pathType: Prefix
+  # e.g. [{secretName: analyst-tls, hosts: [analyst.example.com]}]
+  tls: []
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []

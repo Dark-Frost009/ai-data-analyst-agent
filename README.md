@@ -928,6 +928,57 @@ exists.
   `k8s/kustomization.yaml` points at a release tag. To roll out a new
   release, push a `vX.Y.Z` tag and set `newTag` to `X.Y.Z`.
 
+### Helm chart
+
+`charts/ai-data-analyst-agent` packages the same Deployment, Service,
+ConfigMap, HPA, NetworkPolicy and optional Ingress as the Kustomize base, with
+the same defaults. Unlike the Kustomize base it does not create or hardcode a
+namespace: it installs into whatever `--namespace` you give it.
+
+```bash
+kubectl create namespace ai-data-analyst
+# Optional but recommended: enforce the "restricted" Pod Security Standard.
+kubectl label namespace ai-data-analyst pod-security.kubernetes.io/enforce=restricted
+
+kubectl -n ai-data-analyst create secret generic ai-data-analyst-secrets \
+  --from-literal=GROQ_API_KEY=<your-groq-key> \
+  --from-literal=APP_ACCESS_PASSWORD=<a-strong-access-code>
+
+helm install analyst charts/ai-data-analyst-agent --namespace ai-data-analyst
+kubectl -n ai-data-analyst port-forward svc/analyst-ai-data-analyst-agent 8501:80
+```
+
+The chart never holds credentials: it references an existing Secret
+(`existingSecret.name`, default `ai-data-analyst-secrets`), and the pod will
+not start until that Secret exists. Common overrides:
+
+| Value | Default | Purpose |
+|---|---|---|
+| `image.repository` | `ghcr.io/dark-frost009/ai-data-analyst-agent` | Image to run |
+| `image.tag` | chart `appVersion` (`1.1.0`) | Release or `sha-` tag; `image.digest` wins if set |
+| `existingSecret.name` / `.keys` | `ai-data-analyst-secrets` | Secret and key names for `GROQ_API_KEY` and `APP_ACCESS_PASSWORD` |
+| `config.*` | mirrors `.env.example` | Non-secret settings; changes roll the pods |
+| `resources` | 500m / 1Gi request, 2Gi limit | Pod sizing |
+| `autoscaling.enabled` | `true` (1–3 pods) | HPA; set `false` to use `replicaCount` |
+| `networkPolicy.enabled` | `true` | Port 8501 in, DNS and HTTPS out; `networkPolicy.ingressFrom` narrows sources |
+| `ingress.enabled` | `false` | ingress-nginx route with sticky cookies, 110 MB uploads and websocket timeouts |
+
+See [`values.yaml`](charts/ai-data-analyst-agent/values.yaml) for the full
+list. Example with an ingress and a fixed replica count:
+
+```bash
+helm upgrade --install analyst charts/ai-data-analyst-agent -n ai-data-analyst \
+  --set autoscaling.enabled=false --set replicaCount=2 \
+  --set ingress.enabled=true --set 'ingress.hosts[0].host=analyst.example.com' \
+  --set 'ingress.hosts[0].paths[0].path=/' --set 'ingress.hosts[0].paths[0].pathType=Prefix'
+```
+
+The design notes above (sticky sessions, per-pod limits, temporary storage)
+apply to the chart too. CI runs `helm lint --strict` and validates
+`helm template` output with kubeconform for both the defaults and
+`ci/all-features-values.yaml`, and checks that the chart's `appVersion`
+matches `newTag` in `k8s/kustomization.yaml`: bump both together on a release.
+
 ### Published container image
 
 After the tests, Docker health check and manifest validation pass, the

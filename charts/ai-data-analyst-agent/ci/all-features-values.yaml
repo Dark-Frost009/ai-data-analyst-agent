@@ -1,0 +1,31 @@
+# Used by CI (helm lint / helm template) to render the non-default paths:
+# fixed replica count instead of the HPA, ingress with TLS, restricted
+# NetworkPolicy sources, a pinned digest and a pull secret.
+image:
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+imagePullSecrets:
+  - name: ghcr-pull
+replicaCount: 2
+autoscaling:
+  enabled: false
+service:
+  sessionAffinity: None
+networkPolicy:
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+ingress:
+  enabled: true
+  hosts:
+    - host: analyst.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: analyst-tls
+      hosts:
+        - analyst.example.com
+extraEnv:
+  - name: EXTRA_FLAG
+    value: "1"
