@@ -890,8 +890,10 @@ The `k8s/` folder deploys the app with Kustomize:
 minikube start --cni=calico            # calico makes the NetworkPolicy take effect
 minikube addons enable metrics-server  # for the HPA
 
-docker build -t ai-data-analyst-agent:local .
-minikube image load ai-data-analyst-agent:local   # kind: kind load docker-image ai-data-analyst-agent:local
+# Either let the cluster pull the published image from GHCR (no build needed),
+# or build locally under the same name and load it so nothing is pulled:
+docker build -t ghcr.io/dark-frost009/ai-data-analyst-agent:1.1.0 .
+minikube image load ghcr.io/dark-frost009/ai-data-analyst-agent:1.1.0   # kind: kind load docker-image ...
 
 kubectl apply -f k8s/namespace.yaml
 kubectl -n ai-data-analyst create secret generic ai-data-analyst-secrets `
@@ -921,9 +923,31 @@ exists.
   `emptyDir` capped at 1.5 GiB because the root filesystem is read-only.
   Its contents disappear when the pod restarts, which matches the app's
   no-permanent-storage design.
-- **Using a registry.** To deploy to a cloud cluster, push the image (for
-  example to GHCR) and change `newName`/`newTag` under `images:` in
-  `k8s/kustomization.yaml`.
+- **Published image.** CI publishes the image to
+  `ghcr.io/dark-frost009/ai-data-analyst-agent` (see below), and
+  `k8s/kustomization.yaml` points at a release tag. To roll out a new
+  release, push a `vX.Y.Z` tag and set `newTag` to `X.Y.Z`.
+
+### Published container image
+
+After the tests, Docker health check and manifest validation pass, the
+`publish-image` CI job builds the image for `linux/amd64` and `linux/arm64`,
+pushes it to GHCR with the repository's `GITHUB_TOKEN`, and attaches a signed
+build provenance attestation.
+
+| Push | Tags published |
+|---|---|
+| `main` | `main`, `latest`, `sha-<short>` |
+| Tag `v1.2.3` | `1.2.3`, `1.2`, `1`, `sha-<short>` |
+
+```bash
+docker pull ghcr.io/dark-frost009/ai-data-analyst-agent:latest
+gh attestation verify oci://ghcr.io/dark-frost009/ai-data-analyst-agent:latest --owner Dark-Frost009
+```
+
+Pin a version or `sha-` tag in production rather than `latest`. A new GHCR
+package starts private: make it public under the package's settings on
+GitHub, or give the cluster an image pull secret.
 
 ---
 
@@ -985,7 +1009,8 @@ and a query that reaches the configured result limit.
 
 GitHub Actions runs automatically on every push and pull request. It executes
 the test suite with the coverage floor, builds the Docker image, starts the
-container, and waits for Docker to report it as healthy.
+container, and waits for Docker to report it as healthy. Pushes to `main` and
+version tags then publish the image to GHCR.
 
 ---
 

@@ -18,10 +18,11 @@ resources:
   - hpa.yaml
   - networkpolicy.yaml
 
-# Swap the image without editing deployment.yaml, e.g. for a registry:
-#   newName: ghcr.io/dark-frost009/ai-data-analyst-agent
-#   newTag: "1.0.0"
+# The image CI publishes to GHCR (see the publish-image job in
+# .github/workflows/ci.yml). Pushing a tag vX.Y.Z publishes :X.Y.Z; bump
+# newTag here to roll out a release. To run a local build instead, tag it
+# with this same name and tag and load it into minikube/kind (see README).
 images:
   - name: ai-data-analyst-agent
-    newName: ai-data-analyst-agent
-    newTag: local
+    newName: ghcr.io/dark-frost009/ai-data-analyst-agent
+    newTag: "1.1.0"
