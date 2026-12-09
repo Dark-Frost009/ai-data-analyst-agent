@@ -68,7 +68,9 @@ def test_loaded_numeric_data_still_aggregates_without_changing_preview():
 
 @pytest.mark.parametrize('values', [['1',None,'2'], ['0.1','1.25',None], ['-12','10']])
 def test_numeric_preparation_preserves_nulls_and_canonical_values(values):
-    raw = pd.DataFrame({'value':values})
+    # object dtype, as load_csv produces; pandas 3 would otherwise infer a
+    # string dtype that stores missing values as NaN instead of None.
+    raw = pd.DataFrame({'value': pd.Series(values, dtype=object)})
     typed = prepare_execution_dataframe(raw)
     assert typed.value.isna().equals(raw.value.isna())
     assert pd.api.types.is_numeric_dtype(typed.value)

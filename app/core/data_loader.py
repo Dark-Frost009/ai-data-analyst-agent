@@ -387,7 +387,7 @@ def _parse_csv_bytes(
                 if estimated_bytes * 2 > config.max_dataset_memory_mb * 1024 * 1024:
                     raise DatasetResourceError("CSV exceeds the dataset memory budget. Upload a smaller subset.")
             df = pd.read_csv(
-                io.StringIO(text), names=names, header=0, dtype=str,
+                io.StringIO(text), names=names, header=0, dtype=object,
                 keep_default_na=False, na_values=[""],
                 nrows=config.max_dataset_rows + 1,
             )

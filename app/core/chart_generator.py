@@ -57,6 +57,7 @@ import pandas as pd
 
 from app.models.schemas import QueryResult
 from app.utils.logger import get_logger
+from app.utils.pandas_compat import to_datetime_ns
 
 logger = get_logger(__name__)
 
@@ -728,7 +729,7 @@ def _build_line_chart(
         working.insert(0, x_column, range(len(working)))
     else:
         working = df[[x_column, *value_columns]].copy()
-        working[x_column] = pd.to_datetime(
+        working[x_column] = to_datetime_ns(
             working[x_column],
             errors="coerce",
         )
@@ -959,7 +960,7 @@ def _categorical_columns(df: pd.DataFrame) -> List[str]:
         if (
             pd.api.types.is_object_dtype(series)
             or pd.api.types.is_string_dtype(series)
-            or pd.api.types.is_categorical_dtype(series)
+            or isinstance(series.dtype, pd.CategoricalDtype)
         ):
             columns.append(str(column))
 

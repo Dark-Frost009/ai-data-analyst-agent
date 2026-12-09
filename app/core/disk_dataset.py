@@ -21,6 +21,7 @@ from app.utils.temporary_storage import runtime_directory
 from app.core.data_loader import CSVParsingError, EmptyFileError, FileTooLargeError, _normalize_column_names
 from app.core.data_profiler import profile_dataframe
 from app.core.execution_preparation import _coerce_datetime
+from app.utils.pandas_compat import to_datetime_ns
 from app.core.numeric_preparation import coerce_numeric
 from app.core.semantic_checks import check_conversion_fidelity
 from app.core.sql_executor import SQLExecutor, QueryExecutionError
@@ -225,7 +226,7 @@ class DiskDataset:
         result = batch.copy(deep=True)
         for name, kind in zip(self.columns, self.types):
             if kind in ("iso", "us"):
-                result[name] = pd.to_datetime(batch[name], format="%Y-%m-%d" if kind == "iso" else "%m/%d/%Y", errors="raise")
+                result[name] = to_datetime_ns(batch[name], format="%Y-%m-%d" if kind == "iso" else "%m/%d/%Y", errors="raise")
             elif kind in ("Int64", "Float64"):
                 result[name] = pd.array([None if pd.isna(v) else int(v) if kind == "Int64" else float(v) for v in batch[name]], dtype=kind)
         return result
@@ -357,5 +358,5 @@ class _BoundedCursor:
             elif kind == "BOOLEAN":
                 frame.isetitem(i, pd.array(values, dtype="boolean"))
             elif (kind.startswith("TIMESTAMP") and kind != "TIMESTAMP WITH TIME ZONE") or kind == "DATE":
-                frame.isetitem(i, pd.to_datetime(values))
+                frame.isetitem(i, to_datetime_ns(values))
         return frame
