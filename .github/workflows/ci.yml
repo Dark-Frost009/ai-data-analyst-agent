@@ -70,3 +70,41 @@ jobs:
       - name: Show container logs after failure
         if: failure()
         run: docker logs ai-data-analyst-agent
+
+  k8s-validate:
+    name: Kubernetes manifests
+    runs-on: ubuntu-latest
+
+    env:
+      KUSTOMIZE_VERSION: v5.8.3
+      KUBECONFORM_VERSION: v0.8.0
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install kustomize and kubeconform
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" \
+            | tar -xz -C "$HOME/.local/bin" kustomize
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C "$HOME/.local/bin" kubeconform
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Build Kustomize overlay
+        run: kustomize build k8s/ > rendered.yaml
+
+      # ingress.yaml is optional and not listed in kustomization.yaml,
+      # so it is validated on its own alongside the rendered output.
+      - name: Validate manifests against Kubernetes schemas
+        run: kubeconform -strict -summary -output text rendered.yaml k8s/ingress.yaml
+
+      - name: Validate Docker Compose file
+        shell: bash
+        run: |
+          # docker-compose.yml reads .env, which is never committed.
+          touch .env
+          docker compose -f docker-compose.yml config --quiet

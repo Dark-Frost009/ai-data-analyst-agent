@@ -1,0 +1,27 @@
+# Deploy everything with:  kubectl apply -k k8s/
+# The Secret is created separately so no credential ever lives in Git.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ai-data-analyst
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: ai-data-analyst-agent
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
+  - hpa.yaml
+  - networkpolicy.yaml
+
+# Swap the image without editing deployment.yaml, e.g. for a registry:
+#   newName: ghcr.io/dark-frost009/ai-data-analyst-agent
+#   newTag: "1.0.0"
+images:
+  - name: ai-data-analyst-agent
+    newName: ai-data-analyst-agent
+    newTag: local
