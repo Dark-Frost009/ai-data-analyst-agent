@@ -57,6 +57,10 @@ def test_upload_analysis_results_chart_and_context(uploaded_app):
     assert any('A has total sales' in item.value for item in app.markdown)
     assert len(app.get('plotly_chart')) + len(app.get('arrow_vega_lite_chart')) > 0
     assert len(app.session_state.conversation_history) == 1
+    # The sidebar renders before the analysis records history, so the button
+    # is only enabled on the next rerun. Newer Streamlit AppTest refuses clicks
+    # on disabled widgets, as a browser would.
+    app.run()
     button(app,'Clear follow-up context').click().run()
     assert app.session_state.conversation_history == []
     assert app.session_state.dataframe is not None
