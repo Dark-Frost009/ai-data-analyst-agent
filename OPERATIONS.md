@@ -9,7 +9,7 @@ readiness. The default 100 MB ceiling is subject to actual host resources.
 
 The hosted app tracks `main`, with entry point `app/main.py`. Run the full test
 suite before pushing. Branch protection on `main` requires the Python 3.11
-tests and the Docker health job; the Python 3.12 tests, Kubernetes/Compose
+tests and the Docker health job; the Python 3.12 and 3.13 tests, Kubernetes/Compose
 and Helm validation jobs must also pass before the image is published. Streamlit may deploy a push before CI finishes; revert the release if a
 required job fails. For stricter release gating, move the app to a protected
 release branch after an owner configures branch protection.

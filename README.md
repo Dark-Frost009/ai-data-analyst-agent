@@ -85,7 +85,7 @@ Open [localhost:8501](http://localhost:8501) and enter the access code you
 picked. The image defaults to production mode, so it refuses to unlock
 without `APP_ACCESS_PASSWORD`.
 
-**Option B: run from source (Python 3.11 or 3.12).**
+**Option B: run from source (Python 3.11, 3.12 or 3.13).**
 
 ```powershell
 git clone https://github.com/Dark-Frost009/ai-data-analyst-agent.git
@@ -886,8 +886,8 @@ the same name, clearing the active dataset, an unavailable Groq service,
 and a query that reaches the configured result limit.
 
 GitHub Actions runs on every pull request and on pushes to `main` and
-version tags. It runs the test suite with the coverage floor on Python 3.11
-and 3.12, builds the Docker image, starts the container and waits for Docker
+version tags. It runs the test suite with the coverage floor on Python 3.11,
+3.12 and 3.13, builds the Docker image, starts the container and waits for Docker
 to report it as healthy, and validates the Kustomize, Compose and Helm files.
 Pushes to `main` and version tags then publish the image to GHCR.
 

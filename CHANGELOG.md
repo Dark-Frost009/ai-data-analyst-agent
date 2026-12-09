@@ -9,21 +9,25 @@ All notable changes to this project are listed here. Versions follow
 ### Added
 - `SECURITY.md`, `CONTRIBUTING.md`, issue templates and a pull request
   template.
-- CI runs the test suite on Python 3.12 (the Docker image's version) as well
-  as 3.11.
+- CI runs the test suite on Python 3.11, 3.12 and 3.13 (the Docker image's
+  version).
 
 ### Changed
-- pandas 3.1.2. Dates are still parsed at nanosecond resolution and text
+- Docker image now runs on Python 3.13 (#21).
+- Dependency updates (#22): duckdb 2.0.1, sqlglot 30.38.0, pydantic 2.14.4,
+  plotly 7.2.0, python-dotenv 1.2.4, pytest 9.2.0.
+- pandas 3.1.2 (#23). Dates are still parsed at nanosecond resolution and text
   columns stay `object`, so dataset profiles, planner prompts and the
   conservative date checks (for example a `9999-12-31` sentinel column stays
   text) behave exactly as on pandas 2.
 - README: deployment architecture diagram (#19), refreshed layout (#18) and an
-  up-to-date project structure.
+  up-to-date project structure (#20).
 - CI runs on pull requests and on pushes to `main` and version tags only,
   cancels superseded pull request runs and sets job timeouts.
 - Dependabot groups each ecosystem's updates into one pull request.
 - The hosted health probe reports a sleeping Streamlit Community Cloud app
-  as a warning instead of a failed run; server errors and timeouts still fail.
+  as a warning instead of a failed run; server errors and timeouts still fail
+  (#20).
 
 ## [1.2.0] - 2026-12-09
 
