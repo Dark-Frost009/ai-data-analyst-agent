@@ -178,7 +178,7 @@ def _render_public_demo_access_gate() -> bool:
     if st.button(
         "Unlock demo",
         type="primary",
-        use_container_width=True,
+        width="stretch",
     ):
         if hmac.compare_digest(access_password, expected_password):
             st.session_state.demo_access_granted = True
@@ -396,7 +396,7 @@ def _display_dataset_overview() -> None:
     with st.expander("👀 Preview data", expanded=False):
         st.dataframe(
             dataframe.head(10),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
 
@@ -416,7 +416,7 @@ def _display_dataset_overview() -> None:
 
         st.dataframe(
             profile_data,
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
 
@@ -511,7 +511,7 @@ def _display_chart(chart_spec) -> None:
 
             st.plotly_chart(
                 fig,
-                use_container_width=True,
+                width="stretch",
             )
 
             rendered = True
@@ -535,7 +535,7 @@ def _display_chart(chart_spec) -> None:
                 st.line_chart(
                     chart_df,
                     y=y_columns,
-                    use_container_width=True,
+                    width="stretch",
                 )
 
             else:
@@ -549,7 +549,7 @@ def _display_chart(chart_spec) -> None:
 
                 st.line_chart(
                     chart_df,
-                    use_container_width=True,
+                    width="stretch",
                 )
 
             rendered = True
@@ -567,7 +567,7 @@ def _display_chart(chart_spec) -> None:
                 chart_df,
                 x="x",
                 y="y",
-                use_container_width=True,
+                width="stretch",
             )
 
             rendered = True
@@ -652,7 +652,7 @@ def _display_grouped_bar_chart(chart_spec: dict, data: list) -> None:
 
     st.plotly_chart(
         fig,
-        use_container_width=True,
+        width="stretch",
     )
 
 
@@ -680,7 +680,7 @@ def _display_pie_chart(data: list) -> None:
 
     st.plotly_chart(
         fig,
-        use_container_width=True,
+        width="stretch",
     )
 
 
@@ -747,7 +747,7 @@ def _display_analysis_result() -> None:
 
         st.dataframe(
             query_result.dataframe,
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
 
@@ -843,7 +843,7 @@ def main() -> None:
                 )
 
         if st.session_state.upload_error and uploaded_file is not None:
-            if st.button("Retry selected upload", use_container_width=True):
+            if st.button("Retry selected upload", width="stretch"):
                 _load_uploaded_file(uploaded_file, _uploaded_file_signature(uploaded_file))
         if uploaded_file is None:
             st.session_state.upload_error = False
@@ -852,7 +852,7 @@ def main() -> None:
         if st.button(
             "Clear active dataset",
             disabled=st.session_state.dataframe is None,
-            use_container_width=True,
+            width="stretch",
         ):
             _clear_dataset()
             st.rerun()
@@ -860,7 +860,7 @@ def main() -> None:
         if st.button(
             "Clear follow-up context",
             disabled=not st.session_state.conversation_history,
-            use_container_width=True,
+            width="stretch",
             help=(
                 "Forget prior questions from this browser session while "
                 "keeping the current dataset loaded."
@@ -1112,7 +1112,7 @@ def main() -> None:
     analyze_clicked = st.button(
         "🚀 Analyze",
         type="primary",
-        use_container_width=True,
+        width="stretch",
     )
 
     if analyze_clicked:
