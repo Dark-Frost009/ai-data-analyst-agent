@@ -13,6 +13,10 @@ All notable changes to this project are listed here. Versions follow
   as 3.11.
 
 ### Changed
+- pandas 3.1.2. Dates are still parsed at nanosecond resolution and text
+  columns stay `object`, so dataset profiles, planner prompts and the
+  conservative date checks (for example a `9999-12-31` sentinel column stays
+  text) behave exactly as on pandas 2.
 - README: deployment architecture diagram (#19), refreshed layout (#18) and an
   up-to-date project structure.
 - CI runs on pull requests and on pushes to `main` and version tags only,

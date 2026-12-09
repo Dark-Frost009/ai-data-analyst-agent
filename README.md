@@ -548,12 +548,13 @@ ai-data-analyst-agent/
 │       ├── analysis_capacity.py
 │       ├── dataset_resources.py
 │       ├── logger.py
+│       ├── pandas_compat.py       # keeps pandas 3 output identical to pandas 2
 │       ├── prompt_budget.py
 │       ├── request_budget.py
 │       ├── security.py            # SQLGlot SQL validator
 │       └── temporary_storage.py
 │
-├── tests/                         # 22 test modules
+├── tests/                         # 23 test modules
 │   └── fixtures/                  # synthetic CSV + offline evaluation cases
 │
 ├── charts/ai-data-analyst-agent/  # Helm chart

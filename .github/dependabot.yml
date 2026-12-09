@@ -12,13 +12,6 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: "deps"
-    ignore:
-      # pandas 3 changes default string and datetime dtypes, which alters the
-      # app's conservative date/number preparation (see tests). Migrate to
-      # pandas 3 deliberately in its own PR; patch and minor 2.x updates still
-      # arrive here.
-      - dependency-name: "pandas"
-        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

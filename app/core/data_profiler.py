@@ -36,6 +36,7 @@ import pandas as pd
 
 from app.models.schemas import ColumnProfile, ColumnType, DatasetProfile
 from app.utils.logger import get_logger
+from app.utils.pandas_compat import to_datetime_ns
 
 logger = get_logger(__name__)
 
@@ -125,7 +126,7 @@ def _profile_column(name: str, series: pd.Series) -> ColumnProfile:
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                parsed = pd.to_datetime(non_null, errors="coerce")
+                parsed = to_datetime_ns(non_null, errors="coerce")
             parsed_valid = parsed.dropna()
             if len(parsed_valid) > 0:
                 min_val = parsed_valid.min().isoformat()
@@ -188,7 +189,7 @@ def _looks_like_datetime(non_null: pd.Series) -> bool:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            parsed = pd.to_datetime(sample, errors="coerce")
+            parsed = to_datetime_ns(sample, errors="coerce")
     except (TypeError, ValueError, OverflowError):
         # Genuinely mixed non-string types (e.g. int/str/float in the
         # same object column) can raise here rather than coercing

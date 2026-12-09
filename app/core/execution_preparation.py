@@ -12,6 +12,7 @@ from typing import Callable
 import pandas as pd
 
 from app.core.numeric_preparation import coerce_numeric
+from app.utils.pandas_compat import to_datetime_ns
 
 
 def _coerce_datetime(series: pd.Series) -> pd.Series | None:
@@ -42,7 +43,7 @@ def _coerce_datetime(series: pd.Series) -> pd.Series | None:
         return None
 
     try:
-        parsed = pd.to_datetime(series, format=date_format, exact=True, errors="raise")
+        parsed = to_datetime_ns(series, format=date_format, exact=True, errors="raise")
     except (ValueError, TypeError, OverflowError):
         return None
     if not parsed.isna().equals(series.isna()):
