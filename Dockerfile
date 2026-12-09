@@ -4,7 +4,7 @@
 # periodically and update this line — pinning trades automatic security
 # patching for a build that's byte-identical every time, so it needs to
 # be refreshed deliberately instead of happening for free.
-#   docker pull python:3.12-slim && docker inspect --format='{{index .RepoDigests 0}}' python:3.12-slim
+#   docker pull python:3.13-slim && docker inspect --format='{{index .RepoDigests 0}}' python:3.13-slim
 FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

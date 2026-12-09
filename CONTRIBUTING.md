@@ -11,7 +11,7 @@ and pick the matching template. For security problems, follow
 
 ## Development setup
 
-You need Python 3.11 or 3.12 and, for analysis, a free
+You need Python 3.11, 3.12 or 3.13 and, for analysis, a free
 [Groq API key](https://console.groq.com/keys).
 
 ```bash
