@@ -1,0 +1,30 @@
+{{ include "ai-data-analyst-agent.fullname" . }} is installed in namespace {{ .Release.Namespace }}.
+
+The pod will not start until the Secret "{{ .Values.existingSecret.name }}" exists in
+this namespace with the keys {{ .Values.existingSecret.keys.groqApiKey }} and {{ .Values.existingSecret.keys.appAccessPassword }}:
+
+  kubectl -n {{ .Release.Namespace }} create secret generic {{ .Values.existingSecret.name }} \
+    --from-literal={{ .Values.existingSecret.keys.groqApiKey }}=<your-groq-key> \
+    --from-literal={{ .Values.existingSecret.keys.appAccessPassword }}=<a-strong-access-code>
+
+Wait for the rollout:
+
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "ai-data-analyst-agent.fullname" . }}
+
+{{- if .Values.ingress.enabled }}
+
+Open the app at:
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
+{{- end }}
+{{- else }}
+
+Reach the app with a port-forward, then open http://localhost:8501 :
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "ai-data-analyst-agent.fullname" . }} 8501:{{ .Values.service.port }}
+{{- end }}
+{{- if .Values.autoscaling.enabled }}
+
+Autoscaling is on ({{ .Values.autoscaling.minReplicas }}-{{ .Values.autoscaling.maxReplicas }} pods) and needs metrics-server. MAX_LLM_REQUESTS_PER_HOUR
+({{ .Values.config.MAX_LLM_REQUESTS_PER_HOUR }}) is per pod, so the cluster-wide ceiling is up to {{ .Values.autoscaling.maxReplicas }}x that.
+{{- end }}

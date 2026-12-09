@@ -109,10 +109,63 @@ jobs:
           touch .env
           docker compose -f docker-compose.yml config --quiet
 
+  helm-validate:
+    name: Helm chart
+    runs-on: ubuntu-latest
+
+    env:
+      HELM_VERSION: v4.3.3
+      KUBECONFORM_VERSION: v0.8.0
+      CHART_DIR: charts/ai-data-analyst-agent
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install helm and kubeconform
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
+          curl -fsSLO "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz.sha256sum"
+          sha256sum -c "helm-${HELM_VERSION}-linux-amd64.tar.gz.sha256sum"
+          tar -xzf "helm-${HELM_VERSION}-linux-amd64.tar.gz" -C "$HOME/.local/bin" --strip-components=1 linux-amd64/helm
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C "$HOME/.local/bin" kubeconform
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Lint chart
+        run: |
+          helm lint --strict "$CHART_DIR"
+          helm lint --strict "$CHART_DIR" -f "$CHART_DIR/ci/all-features-values.yaml"
+
+      # Render both the defaults and a values file that turns on every
+      # optional resource (ingress, fixed replicas, digest, pull secret).
+      - name: Render chart
+        run: |
+          helm template analyst "$CHART_DIR" --namespace ai-data-analyst > rendered-default.yaml
+          helm template analyst "$CHART_DIR" --namespace ai-data-analyst \
+            -f "$CHART_DIR/ci/all-features-values.yaml" > rendered-all-features.yaml
+
+      - name: Validate rendered manifests against Kubernetes schemas
+        run: kubeconform -strict -summary -output text rendered-default.yaml rendered-all-features.yaml
+
+      # Keep the chart's default image tag in step with the Kustomize base.
+      - name: Check appVersion matches k8s/kustomization.yaml
+        shell: bash
+        run: |
+          set -euo pipefail
+          chart_tag="$(sed -n 's/^appVersion: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$CHART_DIR/Chart.yaml")"
+          kustomize_tag="$(sed -n 's/^ *newTag: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' k8s/kustomization.yaml)"
+          echo "Chart appVersion: ${chart_tag}  kustomization newTag: ${kustomize_tag}"
+          test -n "${chart_tag}" && test "${chart_tag}" = "${kustomize_tag}"
+
   publish-image:
     name: Publish image to GHCR
     # Only after every check above passes, and only for main or a version tag.
-    needs: [test, docker-build, k8s-validate]
+    needs: [test, docker-build, k8s-validate, helm-validate]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
 
