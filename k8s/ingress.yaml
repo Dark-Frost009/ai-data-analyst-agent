@@ -1,0 +1,33 @@
+# OPTIONAL — not included in kustomization.yaml. Apply it separately once an
+# ingress controller is installed. The annotations below are for ingress-nginx
+# (minikube: `minikube addons enable ingress`); other controllers need their
+# own equivalents for the same three things: cookie affinity, upload size,
+# and long websocket timeouts.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ai-data-analyst
+  namespace: ai-data-analyst
+  annotations:
+    # Sticky sessions: Streamlit session state lives in one pod.
+    nginx.ingress.kubernetes.io/affinity: "cookie"
+    nginx.ingress.kubernetes.io/session-cookie-name: "analyst-route"
+    nginx.ingress.kubernetes.io/session-cookie-max-age: "10800"
+    # Allow the app's 100 MB upload ceiling (nginx's default is 1 MB).
+    nginx.ingress.kubernetes.io/proxy-body-size: "110m"
+    # Streamlit talks over a long-lived websocket.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: analyst.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ai-data-analyst
+                port:
+                  name: http
