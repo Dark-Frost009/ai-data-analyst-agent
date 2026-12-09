@@ -1,0 +1,29 @@
+# Needs metrics-server in the cluster (minikube: `minikube addons enable metrics-server`).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ai-data-analyst
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ai-data-analyst
+  minReplicas: 1
+  # Kept small on purpose: each pod has its own MAX_LLM_REQUESTS_PER_HOUR
+  # budget, so every extra replica raises the total Groq spend ceiling.
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      # Scaling down kills a pod and every session on it; be patient.
+      stabilizationWindowSeconds: 600
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 300
