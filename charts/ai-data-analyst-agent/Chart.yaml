@@ -2,11 +2,11 @@ apiVersion: v2
 name: ai-data-analyst-agent
 description: Streamlit AI data analyst that turns natural-language questions into validated, read-only DuckDB SQL.
 type: application
-# Chart version: bump on every change to this chart.
-version: 0.1.0
+# Chart version: released in lockstep with the app (same as appVersion).
+version: 1.2.0
 # App version: the image tag used when image.tag is empty. Keep it in step
 # with newTag in k8s/kustomization.yaml.
-appVersion: "1.1.0"
+appVersion: "1.2.0"
 kubeVersion: ">=1.25.0-0"
 home: https://github.com/Dark-Frost009/ai-data-analyst-agent
 sources:

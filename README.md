@@ -892,8 +892,8 @@ minikube addons enable metrics-server  # for the HPA
 
 # Either let the cluster pull the published image from GHCR (no build needed),
 # or build locally under the same name and load it so nothing is pulled:
-docker build -t ghcr.io/dark-frost009/ai-data-analyst-agent:1.1.0 .
-minikube image load ghcr.io/dark-frost009/ai-data-analyst-agent:1.1.0   # kind: kind load docker-image ...
+docker build -t ghcr.io/dark-frost009/ai-data-analyst-agent:1.2.0 .
+minikube image load ghcr.io/dark-frost009/ai-data-analyst-agent:1.2.0   # kind: kind load docker-image ...
 
 kubectl apply -f k8s/namespace.yaml
 kubectl -n ai-data-analyst create secret generic ai-data-analyst-secrets `
@@ -955,7 +955,7 @@ not start until that Secret exists. Common overrides:
 | Value | Default | Purpose |
 |---|---|---|
 | `image.repository` | `ghcr.io/dark-frost009/ai-data-analyst-agent` | Image to run |
-| `image.tag` | chart `appVersion` (`1.1.0`) | Release or `sha-` tag; `image.digest` wins if set |
+| `image.tag` | chart `appVersion` (`1.2.0`) | Release or `sha-` tag; `image.digest` wins if set |
 | `existingSecret.name` / `.keys` | `ai-data-analyst-secrets` | Secret and key names for `GROQ_API_KEY` and `APP_ACCESS_PASSWORD` |
 | `config.*` | mirrors `.env.example` | Non-secret settings; changes roll the pods |
 | `resources` | 500m / 1Gi request, 2Gi limit | Pod sizing |

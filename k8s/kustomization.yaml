@@ -25,4 +25,4 @@ resources:
 images:
   - name: ai-data-analyst-agent
     newName: ghcr.io/dark-frost009/ai-data-analyst-agent
-    newTag: "1.1.0"
+    newTag: "1.2.0"
