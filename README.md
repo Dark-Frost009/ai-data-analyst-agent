@@ -1,12 +1,26 @@
 # 🤖 AI Data Analyst Agent
 
-[![Test](https://github.com/Dark-Frost009/ai-data-analyst-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Dark-Frost009/ai-data-analyst-agent/actions/workflows/ci.yml)
+[![CI](https://github.com/Dark-Frost009/ai-data-analyst-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Dark-Frost009/ai-data-analyst-agent/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Dark-Frost009/ai-data-analyst-agent)](https://github.com/Dark-Frost009/ai-data-analyst-agent/releases/latest)
+[![Live demo](https://img.shields.io/badge/live%20demo-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://groq-data-analyst.streamlit.app/)
+[![Image](https://img.shields.io/badge/image-ghcr.io-2496ED?logo=docker&logoColor=white)](https://github.com/Dark-Frost009/ai-data-analyst-agent/pkgs/container/ai-data-analyst-agent)
 
-[**Open the live demo**](https://groq-data-analyst.streamlit.app/) — access code required.
+Upload a CSV, ask a question in plain English, and get an answer with a table,
+a chart and a short explanation.
 
-An AI-powered data analysis application that allows users to upload CSV datasets and ask analytical questions using natural language.
+Under the hood, Groq turns the question into DuckDB SQL, an independent
+SQLGlot security layer validates that SQL, and DuckDB runs it read-only
+against your data.
 
-The application converts natural-language questions into DuckDB-compatible SQL using Groq, validates the generated SQL through an independent security layer, executes the validated query with DuckDB, and presents the results with tables, visualizations, and AI-generated explanations.
+**[Open the live demo →](https://groq-data-analyst.streamlit.app/)** The demo
+is protected by a shared access code (it guards the free AI quota); ask the
+author for access. The free host sleeps when idle, so the first visit may take
+a moment to wake up.
+
+**Contents:** [Preview](#-preview) · [Quick start](#-quick-start) ·
+[Features](#-features) · [Architecture](#️-architecture) ·
+[Configuration](#-configuration) · [Deployment](#-deployment) ·
+[Releases](#-releases) · [Testing](#-testing) · [Security & data](#-data--credential-safety)
 
 ---
 
@@ -17,8 +31,6 @@ A real run on the live app: upload a messy employee CSV, ask *"How many employee
 <p align="center">
   <img src="docs/images/demo.gif" alt="Demo: uploading a CSV, asking a question in plain English, and getting an insight, a result table and the generated SQL" width="100%">
 </p>
-
-> **Note:** The live demo needs an access code (it protects the AI usage quota), and the free host may take a moment to wake up if nobody has visited recently. The recording and screenshots here are taken from the actual deployed app.
 
 <table>
   <tr>
@@ -52,6 +64,41 @@ A real run on the live app: upload a messy employee CSV, ask *"How many employee
     </td>
   </tr>
 </table>
+
+---
+
+## ⚡ Quick start
+
+You need a free [Groq API key](https://console.groq.com/keys). The app starts
+and accepts uploads without one, but analysis needs it.
+
+**Option A: run the prebuilt image (no Python, no build).**
+
+```bash
+docker run --rm -p 8501:8501 \
+  -e GROQ_API_KEY=<your-groq-key> \
+  -e APP_ACCESS_PASSWORD=<pick-an-access-code> \
+  ghcr.io/dark-frost009/ai-data-analyst-agent:1.2.0
+```
+
+Open [localhost:8501](http://localhost:8501) and enter the access code you
+picked. The image defaults to production mode, so it refuses to unlock
+without `APP_ACCESS_PASSWORD`.
+
+**Option B: run from source (Python 3.11 or 3.12).**
+
+```powershell
+git clone https://github.com/Dark-Frost009/ai-data-analyst-agent.git
+cd ai-data-analyst-agent
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1      # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env            # macOS/Linux: cp .env.example .env
+# put your GROQ_API_KEY in .env
+python -m streamlit run app/main.py
+```
+
+Local development (`APP_ENV=development`) can omit the access password.
 
 ---
 
@@ -414,121 +461,6 @@ The application is designed specifically for read-only analytical workloads.
 
 ---
 
-## 🧪 Example Analytical Queries
-
-The agent has been tested with analytical questions involving different SQL patterns.
-
-### Record counting
-
-Question:
-
-```text
-How many records are there?
-```
-
-Generated SQL:
-
-```sql
-SELECT COUNT(*) FROM "dataset"
-```
-
----
-
-### Ranking with aggregation
-
-Question:
-
-```text
-What are the top 3 artists by average gross?
-```
-
-Generated SQL:
-
-```sql
-SELECT
-    "Artist",
-    AVG(
-        TRY_CAST(
-            REPLACE(
-                REPLACE(
-                    CAST("Average gross" AS VARCHAR),
-                    ',',
-                    ''
-                ),
-                '$',
-                ''
-            ) AS DOUBLE
-        )
-    ) AS "Average Gross"
-FROM "dataset"
-GROUP BY "Artist"
-ORDER BY "Average Gross" DESC
-LIMIT 3
-```
-
-This demonstrates:
-
-- `AVG`
-- `GROUP BY`
-- numeric conversion
-- text cleaning
-- `ORDER BY`
-- descending ranking
-- `LIMIT`
-
----
-
-### Monetary filtering
-
-Question:
-
-```text
-Which tours had an average gross greater than $5 million?
-```
-
-Generated SQL can safely convert the text-based monetary column before applying the threshold:
-
-```sql
-SELECT
-    "Tour title",
-    "Average gross"
-FROM "dataset"
-WHERE TRY_CAST(
-    REPLACE(
-        REPLACE(
-            CAST("Average gross" AS VARCHAR),
-            ',',
-            ''
-        ),
-        '$',
-        ''
-    ) AS DOUBLE
-) > 5000000
-```
-
----
-
-### Grouping and counting
-
-Question:
-
-```text
-How many tours are there for each year?
-```
-
-Generated SQL:
-
-```sql
-SELECT
-    "Year(s)",
-    COUNT(*) AS tour_count
-FROM "dataset"
-GROUP BY "Year(s)"
-ORDER BY "Year(s)"
-```
-
----
-
 ## 📈 Result Presentation
 
 Depending on the analytical result, the application can present:
@@ -546,82 +478,13 @@ The goal is to provide both the **answer** and enough information to understand 
 
 ---
 
-## Correctness and Hosting Limits
+## 📚 Technical details
 
-- Original CSV headers are checked before parsing; duplicate/blank headers and
-  ragged rows are rejected. Lexical values remain text in the preview.
-- After SQL security validation, a separate conversion check rejects unresolved
-  text dates and numeric conversions that discard values, round away precision
-  or overflow. Common literal `REPLACE`/`TRIM` cleanup is checked across every
-  non-null value. Unverifiable conversions of derived aliases/aggregates are
-  declined; use prepared columns directly or clean the input explicitly.
-- Charts preserve grouping dimensions. Multiple categorical dimensions or
-  duplicate categories without proven additive metrics are left in the table.
-  Only simple top-level `SUM` and non-distinct `COUNT` outputs authorize an
-  additive "Other" bucket. Averages, ratios and distinct counts use disclosed
-  subsets instead; non-additive SQL metrics are not rendered as pie slices.
-- Line/scatter charts sample evenly across the full returned range when capped,
-  and disclose omitted rows and series. Samples can omit intermediate outliers.
-- A rejected replacement upload pauses analysis and clears stale results and
-  follow-up context. Retry the selection, select a valid CSV, or remove the
-  rejected upload to explicitly resume the previous dataset.
-- Default upload limit is **100 MB per CSV**, with **200 columns**. Small CSVs
-  use the pandas workflow (up to **100,000 rows**); uploads above 1 MB, or
-  compact CSVs exceeding the pandas budget, use a private disk-backed DuckDB
-  database (up to **2,000,000 rows**). DataFrame memory reservations remain
-  **128 MB per session** and **256 MB across sessions**; these do not include
-  Streamlit's upload buffers or DuckDB's separate query memory budget.
-  Reservations conservatively account for raw and execution copies. Preparation
-  is serialized; clearing/replacing a dataset releases its reservation.
-  Row/column checks and a string-memory estimate run before pandas allocation.
-- Questions are limited to **2,000 characters**; combined model input is limited
-  to **48,000 characters**. Sample text is shortened at **256 characters** with a
-  notice. Identifiers and questions are never silently shortened. Oversized
-  schemas are rejected before a provider request; explanations have the same
-  input budget. Character budgets are conservative input controls, not exact
-  token counts or a guarantee against provider-specific rate limits.
-- Application logs record SQL length, status, timings and analysis IDs instead
-  of full SQL. Exception bodies and tracebacks are suppressed because they can
-  include private filter values. Dataset filenames/column normalization metadata
-  may still appear; restrict access and retention for hosting logs.
+Deeper write-ups live in [docs/technical-details.md](docs/technical-details.md):
 
-Large-file preparation copies the raw CSV unchanged to a private temporary
-folder and scans bounded batches (at most 5,000 rows or about 4 MB). Date and
-numeric candidates must pass every batch; any ambiguity or invalid value keeps
-the column as text. US date ordering evidence may appear in a later batch.
-Numeric columns that require different types in different batches are kept as
-text conservatively. No conversion occurs in the loader or original executor.
-
-SQL runs against the complete typed database, opened read-only with external
-access and intermediate disk spilling disabled. Displayed results are limited
-to 16 MB and the existing row limit. Type-conversion checks scan full data when
-needed, within the query time budget. Preview/statistical profiles retain at
-most 1,000 rows from the first bounded batch: unique counts/min/max/mean are
-sample statistics; row counts, null counts and SQL answers cover all rows.
-
-Temporary storage defaults to 512 MB per dataset and 1,024 MB per process,
-reserved before preparation. Loading has a 180-second time limit. Clearing,
-replacement, failed preparation and session-object garbage collection remove
-files; timed-out query workers retain their files until they finish. Garbage
-collection is not an immediate browser-disconnect callback. Runtime directories use OS owner locks. On the next process startup/first
-disk upload, application-marked crash leftovers are reaped while live owners
-are skipped. Legacy unmarked temporary folders are left for host cleanup.
-CSV fields over 1 MB, physical lines over 2 MB or rows over about 4 MB are
-rejected so a single oversized record cannot bypass the batch budget.
-
-This adds no paid services or dependencies. Streamlit's uploader itself holds
-file bytes in memory, outside these batch controls, and free hosting still has
-finite resources. A 100 MB upload limit is an acceptance ceiling, not a promise
-that every file or query fits every free host. Local execution on your own
-computer supports the same workflow without requiring paid hosting. Adjust
-both frontend and application limits together when changing the default.
-See [Streamlit upload storage](https://docs.streamlit.io/knowledge-base/using-streamlit/where-file-uploader-store-when-deleted)
-and [Community Cloud resource guidance](https://docs.streamlit.io/knowledge-base/deploy/resource-limits).
-
-Limits are configurable in `.env.example`. If changing the upload limit, also
-adjust `.streamlit/config.toml` so the frontend agrees. Dataset reservations and
-DuckDB connection limits are safeguards, not an operating-system memory cap;
-perform bounded load tests before increasing them for a shared host.
+- [Example analytical queries](docs/technical-details.md#example-analytical-queries) with the SQL the planner generates.
+- [Correctness and hosting limits](docs/technical-details.md#correctness-and-hosting-limits): upload, row and memory ceilings, conversion checks, chart rules and large-file handling.
+- [Design principles](docs/technical-details.md#design-principles) behind the pipeline.
 
 ---
 
@@ -689,14 +552,18 @@ ai-data-analyst-agent/
 │   ├── test_sql_executor.py
 │   └── test_ui_error_handling.py
 │
+├── charts/ai-data-analyst-agent/  # Helm chart
+├── k8s/                       # Kubernetes manifests (Kustomize)
+├── docs/images/               # README screenshots and demo GIF
+├── scripts/                   # CI helpers (dependency advisory check)
+├── .github/workflows/         # CI, image publishing, hosted health probe
+├── .streamlit/config.toml
 ├── .env.example
-├── .gitignore
-├── .streamlit/
-│   └── config.toml
 ├── .dockerignore
 ├── Dockerfile
 ├── docker-compose.yml
-├── k8s/                      # Kubernetes manifests (Kustomize)
+├── CHANGELOG.md
+├── OPERATIONS.md
 ├── pytest.ini
 ├── requirements.txt
 └── README.md
@@ -717,7 +584,8 @@ ai-data-analyst-agent/
 | **Pandas** | Dataset processing |
 | **Pydantic** | Data validation and schemas |
 | **Pytest** | Automated testing |
-| **Docker / Kubernetes** | Containerized, hardened deployment |
+| **Docker / Kubernetes / Helm** | Containerized, hardened deployment |
+| **GitHub Actions + GHCR** | CI and published container images |
 
 ---
 
@@ -736,45 +604,13 @@ the reported test count and percentage depend on the exact revision and run.
 
 ---
 
-## 📦 Installation
+## 🔑 Configuration
 
-### 1. Clone the repository
+The app talks to Groq through the provider-independent `LLMClient` interface.
+No cloud account, SDK, credential file, region or role is needed.
 
-```bash
-git clone https://github.com/Dark-Frost009/ai-data-analyst-agent.git
-cd ai-data-analyst-agent
-```
-
-### 2. Create a virtual environment
-
-Windows PowerShell:
-
-```powershell
-python -m venv .venv
-```
-
-### 3. Activate the virtual environment
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-### 4. Install dependencies
-
-```powershell
-pip install -r requirements.txt
-```
-
----
-
-## 🔑 Environment Configuration
-
-The app uses Groq through the provider-independent `LLMClient` interface. No
-AWS account, SDK, credential file, region or role is required.
-
-For local development copy `.env.example` to `.env`, then enter your key
-privately in that ignored file. Never paste credentials into chat or commit them.
-Startup, CSV uploads and offline tests work without a key; analysis needs one.
+Copy `.env.example` to `.env` and fill in your values privately in that
+ignored file. Never paste credentials into chat or commit them.
 
 ```text
 LLM_PROVIDER=groq
@@ -784,116 +620,90 @@ APP_ENV=development
 APP_ACCESS_PASSWORD=
 ```
 
-`openai/gpt-oss-20b` was listed as a production model and in the free-plan
-limits on September 7, 2026. The default is configurable, and availability
-must be checked for your account before a live demo. The published free
-limits at that check were 30 requests/minute, 1,000 requests/day, 8,000
-tokens/minute and 200,000 tokens/day. Your console limits take precedence.
-Sources: [models](https://console.groq.com/docs/models) and
-[rate limits](https://console.groq.com/docs/rate-limits).
+`openai/gpt-oss-20b` is the configurable default; check that your Groq account
+can use it ([models](https://console.groq.com/docs/models),
+[rate limits](https://console.groq.com/docs/rate-limits)). A successful
+analysis normally makes two requests (planning and explanation). There are no
+automatic retries, fallbacks or model substitutions, so an exhausted free quota
+means trying again later. For GPT-OSS the adapter requests low reasoning effort,
+with completion budgets of 2,048 tokens for planning and 1,024 for explanations;
+truncated completions fail safely.
 
-Free quotas are limited. A successful analysis normally makes two requests
-(planning and explanation), with prompts and completion budgets consuming
-quota. The adapter has no automatic retries, paid-provider fallback, tools,
-or automatic model substitution. Quota exhaustion requires trying later.
-For GPT-OSS it requests low reasoning effort and excludes reasoning from the
-returned answer; completion budgets are 2,048 for planning and 1,024 for
-explanations. Truncated completions fail safely. These choices have offline
-contract tests, not a live model-accuracy claim.
-[Groq SDK](https://github.com/groq/groq-python),
-[reasoning options](https://console.groq.com/docs/reasoning).
+Every other setting (upload and result size, query timeout, concurrency,
+DuckDB memory and threads, provider timeouts, hourly AI request cap) is
+documented in `.env.example`. Only `groq` is implemented as a provider.
 
-Other settings and defaults are in `.env.example`: upload/result size,
-query timeout, one concurrent analysis per process, DuckDB memory/thread
-limits, and provider connect/read timeouts. Only `groq` is implemented;
-other provider names fail explicitly.
+---
 
-## ▶️ Running locally
+## 🚀 Deployment
 
-```powershell
-python -m streamlit run app/main.py
+Every option below runs the same hardened image: non-root user, health check
+on `/_stcore/health`, and no secrets baked in. For a shared deployment always
+set `APP_ENV=production` and a strong `APP_ACCESS_PASSWORD`.
+
+### Published container image
+
+CI builds the image for `linux/amd64` and `linux/arm64`, pushes it to the
+public GHCR package
+[`ghcr.io/dark-frost009/ai-data-analyst-agent`](https://github.com/Dark-Frost009/ai-data-analyst-agent/pkgs/container/ai-data-analyst-agent)
+once tests, the Docker health check and manifest validation pass, and attaches
+a signed build-provenance attestation.
+
+| Push | Tags published |
+|---|---|
+| `main` | `main`, `latest`, `sha-<short>` |
+| Tag `v1.2.3` | `1.2.3`, `1.2`, `1`, `sha-<short>` |
+
+```bash
+docker pull ghcr.io/dark-frost009/ai-data-analyst-agent:1.2.0
+gh attestation verify oci://ghcr.io/dark-frost009/ai-data-analyst-agent:1.2.0 --owner Dark-Frost009
 ```
 
-Open [localhost:8501](http://localhost:8501). Local development can omit the
-access password; shared deployments must set it.
+Pin a version or `sha-` tag in production rather than `latest`.
 
-## ☁️ Streamlit Community Cloud
-
-Use this repository, branch `main`, entry point `app/main.py`, and Python
-3.11. In the application's **Advanced settings → Secrets** (or its settings
-for an existing app), enter top-level TOML values privately:
-
-```toml
-APP_ENV = "production"
-APP_ACCESS_PASSWORD = "replace-with-your-private-demo-password"
-GROQ_API_KEY = "replace-with-your-private-groq-key"
-LLM_PROVIDER = "groq"
-LLM_MODEL_ID = "openai/gpt-oss-20b"
-MAX_CONCURRENT_ANALYSES = "1"
-```
-
-These are placeholders, not working credentials. Top-level secrets become
-environment variables. Never commit `.streamlit/secrets.toml`. Restart the
-app after changing settings. In production a missing password locks the
-interface; retain this gate for the shared demo. It is a shared access code,
-not individual accounts or tenant isolation.
-[Streamlit secrets guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management),
-[top-level environment variables](https://docs.streamlit.io/develop/concepts/connections/secrets-management).
-
-After configuring privately, use the synthetic evaluation CSV under
-`tests/fixtures/` to check real answers against the expected results. Model
-access, actual response quality, latency and account quotas need this live
-check; passing offline tests cannot establish them.
-
-## 🐳 Running with Docker
+### Docker
 
 ```powershell
+docker run --rm -p 8501:8501 --env-file .env ghcr.io/dark-frost009/ai-data-analyst-agent:1.2.0
+# or build it yourself:
 docker build -t ai-data-analyst-agent .
 docker run --rm -p 8501:8501 --env-file .env ai-data-analyst-agent
 ```
 
-Create your private `.env` first. For a shared container set
-`APP_ENV=production` and `APP_ACCESS_PASSWORD`. Do not mount any cloud
-credential directories. The image runs as a non-root user, excludes local
-secrets/data, and checks `/_stcore/health`. Open
-[localhost:8501](http://localhost:8501).
+Do not mount any cloud credential directories into the container.
 
 ### Docker Compose
 
-`docker-compose.yml` runs the same image with the hardening used in
-Kubernetes: a read-only root filesystem, a size-capped `/tmp` for large
-uploads, all Linux capabilities dropped and a 2 GB memory cap.
+`docker-compose.yml` builds the image and runs it with the same hardening as
+Kubernetes: read-only root filesystem, a size-capped `/tmp` for large uploads,
+all Linux capabilities dropped, `no-new-privileges` and a 2 GB memory cap.
 
 ```powershell
+copy .env.example .env    # fill in GROQ_API_KEY and APP_ACCESS_PASSWORD
 docker compose up --build
 ```
 
----
+Then open [localhost:8501](http://localhost:8501).
 
-## ☸️ Running on Kubernetes
+### Kubernetes (Kustomize)
 
-The `k8s/` folder deploys the app with Kustomize:
+The `k8s/` folder deploys the published image with `kubectl apply -k`:
 
 | File | Purpose |
 |---|---|
 | `namespace.yaml` | `ai-data-analyst` namespace with the *restricted* Pod Security Standard enforced |
 | `configmap.yaml` | Non-secret settings (mirrors `.env.example`) |
-| `deployment.yaml` | Non-root, read-only pod; startup/readiness/liveness probes on `/_stcore/health`; CPU/memory/disk sizing; zero-downtime rolling updates |
+| `deployment.yaml` | Non-root, read-only pod; startup/readiness/liveness probes; CPU/memory/disk sizing; zero-downtime rolling updates |
 | `service.yaml` | ClusterIP Service with client-IP session affinity |
 | `hpa.yaml` | Autoscales 1–3 pods on CPU (needs metrics-server) |
 | `networkpolicy.yaml` | Only port 8501 in; only DNS and HTTPS (Groq) out |
 | `ingress.yaml` | *Optional* ingress-nginx route with sticky cookies, 110 MB uploads and websocket timeouts |
 
-**Local quick start (minikube):**
+Local quick start with minikube (kind works too):
 
 ```powershell
 minikube start --cni=calico            # calico makes the NetworkPolicy take effect
 minikube addons enable metrics-server  # for the HPA
-
-# Either let the cluster pull the published image from GHCR (no build needed),
-# or build locally under the same name and load it so nothing is pulled:
-docker build -t ghcr.io/dark-frost009/ai-data-analyst-agent:1.2.0 .
-minikube image load ghcr.io/dark-frost009/ai-data-analyst-agent:1.2.0   # kind: kind load docker-image ...
 
 kubectl apply -f k8s/namespace.yaml
 kubectl -n ai-data-analyst create secret generic ai-data-analyst-secrets `
@@ -905,40 +715,22 @@ kubectl -n ai-data-analyst rollout status deployment/ai-data-analyst
 kubectl -n ai-data-analyst port-forward svc/ai-data-analyst 8501:80
 ```
 
-Then open [localhost:8501](http://localhost:8501). The Secret is created by
-command so no credential is ever committed; the pod will not start until it
-exists.
+Then open [localhost:8501](http://localhost:8501). The cluster pulls the
+public image from GHCR, so nothing needs to be built. To test a local build
+instead, tag it `ghcr.io/dark-frost009/ai-data-analyst-agent:1.2.0` and load
+it with `minikube image load` (or `kind load docker-image`). The Secret is
+created by command so no credential is ever committed; the pod will not start
+until it exists.
 
-**Design notes**
+### Helm
 
-- **Sticky sessions.** Streamlit keeps each user's uploaded data and results
-  in one pod's memory, so the Service (and the optional Ingress) pin each
-  client to a pod. Scaling down ends the sessions on the removed pod, so the
-  HPA scales down slowly.
-- **Per-pod limits.** The concurrency guard and `MAX_LLM_REQUESTS_PER_HOUR`
-  are per process. Three replicas mean up to three simultaneous analyses and
-  three times the hourly Groq budget; lower the budget if you raise
-  `maxReplicas`.
-- **Temporary storage.** Large uploads spill to `/tmp`, which is an
-  `emptyDir` capped at 1.5 GiB because the root filesystem is read-only.
-  Its contents disappear when the pod restarts, which matches the app's
-  no-permanent-storage design.
-- **Published image.** CI publishes the image to
-  `ghcr.io/dark-frost009/ai-data-analyst-agent` (see below), and
-  `k8s/kustomization.yaml` points at a release tag. To roll out a new
-  release, push a `vX.Y.Z` tag and set `newTag` to `X.Y.Z`.
-
-### Helm chart
-
-`charts/ai-data-analyst-agent` packages the same Deployment, Service,
-ConfigMap, HPA, NetworkPolicy and optional Ingress as the Kustomize base, with
-the same defaults. Unlike the Kustomize base it does not create or hardcode a
-namespace: it installs into whatever `--namespace` you give it.
+`charts/ai-data-analyst-agent` packages the same resources with the same
+defaults. Unlike the Kustomize base it does not create a namespace; it
+installs into whatever `--namespace` you give it.
 
 ```bash
 kubectl create namespace ai-data-analyst
-# Optional but recommended: enforce the "restricted" Pod Security Standard.
-kubectl label namespace ai-data-analyst pod-security.kubernetes.io/enforce=restricted
+kubectl label namespace ai-data-analyst pod-security.kubernetes.io/enforce=restricted  # recommended
 
 kubectl -n ai-data-analyst create secret generic ai-data-analyst-secrets \
   --from-literal=GROQ_API_KEY=<your-groq-key> \
@@ -948,9 +740,8 @@ helm install analyst charts/ai-data-analyst-agent --namespace ai-data-analyst
 kubectl -n ai-data-analyst port-forward svc/analyst-ai-data-analyst-agent 8501:80
 ```
 
-The chart never holds credentials: it references an existing Secret
-(`existingSecret.name`, default `ai-data-analyst-secrets`), and the pod will
-not start until that Secret exists. Common overrides:
+The chart never holds credentials: it references an existing Secret. Common
+overrides:
 
 | Value | Default | Purpose |
 |---|---|---|
@@ -973,32 +764,60 @@ helm upgrade --install analyst charts/ai-data-analyst-agent -n ai-data-analyst \
   --set 'ingress.hosts[0].paths[0].path=/' --set 'ingress.hosts[0].paths[0].pathType=Prefix'
 ```
 
-The design notes above (sticky sessions, per-pod limits, temporary storage)
-apply to the chart too. CI runs `helm lint --strict` and validates
-`helm template` output with kubeconform for both the defaults and
-`ci/all-features-values.yaml`, and checks that the chart's `appVersion`
-matches `newTag` in `k8s/kustomization.yaml`: bump both together on a release.
+### Kubernetes design notes (Kustomize and Helm)
 
-### Published container image
+- **Sticky sessions.** Streamlit keeps each user's uploaded data and results
+  in one pod's memory, so the Service (and the optional Ingress) pin each
+  client to a pod. Scaling down ends the sessions on the removed pod, so the
+  HPA scales down slowly.
+- **Per-pod limits.** The concurrency guard and `MAX_LLM_REQUESTS_PER_HOUR`
+  are per process. Three replicas mean up to three simultaneous analyses and
+  three times the hourly Groq budget; lower the budget if you raise
+  `maxReplicas`.
+- **Temporary storage.** Large uploads spill to `/tmp`, an `emptyDir` capped
+  at 1.5 GiB because the root filesystem is read-only. Its contents disappear
+  when the pod restarts, matching the app's no-permanent-storage design.
 
-After the tests, Docker health check and manifest validation pass, the
-`publish-image` CI job builds the image for `linux/amd64` and `linux/arm64`,
-pushes it to GHCR with the repository's `GITHUB_TOKEN`, and attaches a signed
-build provenance attestation.
+### Streamlit Community Cloud
 
-| Push | Tags published |
-|---|---|
-| `main` | `main`, `latest`, `sha-<short>` |
-| Tag `v1.2.3` | `1.2.3`, `1.2`, `1`, `sha-<short>` |
+The live demo runs here. Use this repository, branch `main`, entry point
+`app/main.py`. In the app's **Settings → Secrets**, enter top-level TOML
+values privately:
 
-```bash
-docker pull ghcr.io/dark-frost009/ai-data-analyst-agent:latest
-gh attestation verify oci://ghcr.io/dark-frost009/ai-data-analyst-agent:latest --owner Dark-Frost009
+```toml
+APP_ENV = "production"
+APP_ACCESS_PASSWORD = "replace-with-your-private-demo-password"
+GROQ_API_KEY = "replace-with-your-private-groq-key"
+LLM_PROVIDER = "groq"
+LLM_MODEL_ID = "openai/gpt-oss-20b"
+MAX_CONCURRENT_ANALYSES = "1"
 ```
 
-Pin a version or `sha-` tag in production rather than `latest`. A new GHCR
-package starts private: make it public under the package's settings on
-GitHub, or give the cluster an image pull secret.
+These are placeholders. Top-level secrets become environment variables; never
+commit `.streamlit/secrets.toml`, and restart the app after changing them. In
+production a missing password locks the interface. It is a shared access code,
+not individual accounts. See the
+[Streamlit secrets guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management).
+After configuring, check real answers with the synthetic CSV under
+`tests/fixtures/`; offline tests cannot prove model access, quality or quota.
+
+---
+
+## 📦 Releases
+
+Releases follow [Semantic Versioning](https://semver.org/) and are listed in
+[CHANGELOG.md](CHANGELOG.md). The current release is **v1.2.0**. The Helm
+chart `version`, its `appVersion` and the image tag move in lockstep.
+
+To cut a release `X.Y.Z`:
+
+1. In one pull request, set `version` and `appVersion` in
+   `charts/ai-data-analyst-agent/Chart.yaml` and `newTag` in
+   `k8s/kustomization.yaml` to `X.Y.Z`, and add a `CHANGELOG.md` entry.
+   CI fails if `appVersion` and `newTag` disagree.
+2. Merge it once CI is green.
+3. Create the tag `vX.Y.Z` on `main` (for example with **Releases → Draft a
+   new release** on GitHub). CI then publishes `:X.Y.Z`, `:X.Y` and `:X`.
 
 ---
 
@@ -1081,74 +900,6 @@ No deployment or account changes are performed by the offline test suite.
 
 ---
 
-## 🧱 Design Principles
-
-### Separation of Responsibilities
-
-Each component has a focused responsibility:
-
-```text
-Data Loader
-     ↓
-Raw Data Profiler
-     ↓
-Execution Preparation (typed copy)
-     ↓
-Execution Data Profiler
-     ↓
-Query Planner
-     ↓
-Security Validator
-     ↓
-SQL Executor
-     ↓
-Result Processing
-     ↓
-Visualization + Explanation
-```
-
----
-
-### Defense in Depth
-
-Security is implemented independently of the LLM.
-
-```text
-LLM Prompt
-    +
-Planner Rules
-    +
-SQLGlot AST Validation
-    +
-Function Allowlist
-    +
-Table Allowlist
-    +
-Limit Enforcement
-    =
-Safer AI-Assisted SQL Execution
-```
-
----
-
-### Fail Safely
-
-Invalid or unsafe SQL is rejected instead of being executed.
-
----
-
-### Schema Awareness
-
-The AI receives information about the uploaded dataset and is instructed to use only columns that actually exist.
-
----
-
-### Read-Only Analytics
-
-The application is designed for analytical workloads and does not modify the underlying dataset.
-
----
-
 ## 🔒 Data & Credential Safety
 
 The CSV is processed in the app host's memory with pandas and restricted
@@ -1225,12 +976,11 @@ Current
           ▼
 Future
    │
-   ├── Durable Query History
    ├── Multiple Dataset Support
    ├── Advanced Visualizations
-   ├── Query History
+   ├── Durable Query History
    ├── Result Caching
-   ├── Authentication
+   ├── Individual User Accounts
    └── Production Monitoring
 ```
 
@@ -1249,27 +999,12 @@ The architecture combines:
 - Data analysis
 - Application security
 - Automated testing
-- Cloud AI services
+- Containerized cloud deployment
 
-The key architectural principle is the separation between **AI-generated SQL** and **SQL execution**.
-
-Instead of allowing the LLM to directly interact with the database:
-
-```text
-Natural Language
-      ↓
-     LLM
-      ↓
-Generated SQL
-      ↓
-Security Validation
-      ↓
-    DuckDB
-      ↓
-   Results
-```
-
-This provides an additional security boundary and makes the system easier to reason about, test, and extend.
+The key architectural principle is the separation between **AI-generated SQL**
+and **SQL execution**: the model only proposes SQL, and an independent
+validator decides whether DuckDB may run it. That boundary makes the system
+easier to reason about, test and extend.
 
 ---
 
@@ -1286,27 +1021,32 @@ https://github.com/Dark-Frost009
 
 ## 📌 Project Status
 
-**Deployed on Streamlit Community Cloud with Groq and a shared password gate.**
+**v1.2.0, deployed on Streamlit Community Cloud with Groq and a shared access
+code.**
 
-- Live app: [groq-data-analyst.streamlit.app](https://groq-data-analyst.streamlit.app/).
-- Local validation (October 2, 2026): **468 tests passed** on Python 3.12.7 with the patched dependencies and production safeguards, with **89.12% coverage** in the actual repository. Detailed release checks are recorded in OPERATIONS.md. The earlier review-fix batch passed 436 tests with 89.55% coverage. The previous typed-execution release passed 387 tests with 88.97% coverage.
-- [GitHub Actions validation](https://github.com/Dark-Frost009/ai-data-analyst-agent/actions/runs/36924788796) passed Python 3.11 tests and Docker build/startup health checks for the typed-execution fix, commit `fb16dba`.
-- Local execution against `Messy_Employee_dataset.csv` returned 445 rows for employees joining after 2022; the user confirmed the deployed date fix works. The latest release includes project-review fixes, large-file support and production operation safeguards; see the release verification record for hosted status.
-- A manual live check using the bundled synthetic CSV returned the expected artists **A and C** for “Which artists in year 2015 had gross over $5 million?” The public password gate was also checked independently.
+- Live app: [groq-data-analyst.streamlit.app](https://groq-data-analyst.streamlit.app/)
+  (access code on request).
+- Container image on GHCR, plus Docker Compose, Kustomize and Helm deployment
+  options, all validated in CI.
+- CI runs the test suite with a 70% coverage floor, an OSV dependency check,
+  a Docker build and health check, Kustomize and Helm validation, and image
+  publishing. A separate workflow probes the hosted app every 30 minutes
+  without credentials or AI calls. Run `pytest -q` for current local results.
+- A manual live check with the bundled synthetic CSV returned the expected
+  answer, and the password gate was checked independently. This is a smoke
+  check, not a model-accuracy evaluation: offline fixtures use fixed model
+  responses and validate the surrounding pipeline.
 
-This is a deployment smoke check, not a comprehensive model-accuracy evaluation.
-Offline fixtures use fixed model responses and validate the surrounding pipeline.
-Run `pytest -q` for current local results. Remaining work includes individual
-user accounts, durable query history and production monitoring.
-
+Remaining work includes individual user accounts, durable query history and
+production monitoring. See [OPERATIONS.md](OPERATIONS.md) for production
+defaults, quota controls, health monitoring, smoke tests and rollback.
 
 ### Production operations
 
 AI requests are capped at 60 per hour per process (`MAX_LLM_REQUESTS_PER_HOUR`),
 including planning and explanation attempts. Provider quotas can be stricter.
-Failed provider calls are not retried automatically, and credential/access/quota
-failures have fixed user-facing messages. Logs include safe status, timings and
-reported token counts without private request contents. Docker defaults to
-production and requires an access code. GitHub checks dependencies against OSV;
-existing Dependabot updates remain enabled. A separate workflow probes the
-hosted server every 30 minutes without credentials or AI calls.
+Failed provider calls are not retried automatically, and credential, access and
+quota failures have fixed user-facing messages. Logs include safe status,
+timings and reported token counts without private request contents. The Docker
+image defaults to production and requires an access code. Dependabot updates
+remain enabled.
