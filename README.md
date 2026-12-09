@@ -695,6 +695,8 @@ ai-data-analyst-agent/
 │   └── config.toml
 ├── .dockerignore
 ├── Dockerfile
+├── docker-compose.yml
+├── k8s/                      # Kubernetes manifests (Kustomize)
 ├── pytest.ini
 ├── requirements.txt
 └── README.md
@@ -715,6 +717,7 @@ ai-data-analyst-agent/
 | **Pandas** | Dataset processing |
 | **Pydantic** | Data validation and schemas |
 | **Pytest** | Automated testing |
+| **Docker / Kubernetes** | Containerized, hardened deployment |
 
 ---
 
@@ -855,6 +858,97 @@ credential directories. The image runs as a non-root user, excludes local
 secrets/data, and checks `/_stcore/health`. Open
 [localhost:8501](http://localhost:8501).
 
+### Docker Compose
+
+`docker-compose.yml` runs the same image with the hardening used in
+Kubernetes: a read-only root filesystem, a size-capped `/tmp` for large
+uploads, all Linux capabilities dropped and a 2 GB memory cap.
+
+```powershell
+docker compose up --build
+```
+
+---
+
+## ☸️ Running on Kubernetes
+
+The `k8s/` folder deploys the app with Kustomize:
+
+| File | Purpose |
+|---|---|
+| `namespace.yaml` | `ai-data-analyst` namespace with the *restricted* Pod Security Standard enforced |
+| `configmap.yaml` | Non-secret settings (mirrors `.env.example`) |
+| `deployment.yaml` | Non-root, read-only pod; startup/readiness/liveness probes on `/_stcore/health`; CPU/memory/disk sizing; zero-downtime rolling updates |
+| `service.yaml` | ClusterIP Service with client-IP session affinity |
+| `hpa.yaml` | Autoscales 1–3 pods on CPU (needs metrics-server) |
+| `networkpolicy.yaml` | Only port 8501 in; only DNS and HTTPS (Groq) out |
+| `ingress.yaml` | *Optional* ingress-nginx route with sticky cookies, 110 MB uploads and websocket timeouts |
+
+**Local quick start (minikube):**
+
+```powershell
+minikube start --cni=calico            # calico makes the NetworkPolicy take effect
+minikube addons enable metrics-server  # for the HPA
+
+# Either let the cluster pull the published image from GHCR (no build needed),
+# or build locally under the same name and load it so nothing is pulled:
+docker build -t ghcr.io/dark-frost009/ai-data-analyst-agent:1.1.0 .
+minikube image load ghcr.io/dark-frost009/ai-data-analyst-agent:1.1.0   # kind: kind load docker-image ...
+
+kubectl apply -f k8s/namespace.yaml
+kubectl -n ai-data-analyst create secret generic ai-data-analyst-secrets `
+  --from-literal=GROQ_API_KEY=<your-groq-key> `
+  --from-literal=APP_ACCESS_PASSWORD=<a-strong-access-code>
+
+kubectl apply -k k8s/
+kubectl -n ai-data-analyst rollout status deployment/ai-data-analyst
+kubectl -n ai-data-analyst port-forward svc/ai-data-analyst 8501:80
+```
+
+Then open [localhost:8501](http://localhost:8501). The Secret is created by
+command so no credential is ever committed; the pod will not start until it
+exists.
+
+**Design notes**
+
+- **Sticky sessions.** Streamlit keeps each user's uploaded data and results
+  in one pod's memory, so the Service (and the optional Ingress) pin each
+  client to a pod. Scaling down ends the sessions on the removed pod, so the
+  HPA scales down slowly.
+- **Per-pod limits.** The concurrency guard and `MAX_LLM_REQUESTS_PER_HOUR`
+  are per process. Three replicas mean up to three simultaneous analyses and
+  three times the hourly Groq budget; lower the budget if you raise
+  `maxReplicas`.
+- **Temporary storage.** Large uploads spill to `/tmp`, which is an
+  `emptyDir` capped at 1.5 GiB because the root filesystem is read-only.
+  Its contents disappear when the pod restarts, which matches the app's
+  no-permanent-storage design.
+- **Published image.** CI publishes the image to
+  `ghcr.io/dark-frost009/ai-data-analyst-agent` (see below), and
+  `k8s/kustomization.yaml` points at a release tag. To roll out a new
+  release, push a `vX.Y.Z` tag and set `newTag` to `X.Y.Z`.
+
+### Published container image
+
+After the tests, Docker health check and manifest validation pass, the
+`publish-image` CI job builds the image for `linux/amd64` and `linux/arm64`,
+pushes it to GHCR with the repository's `GITHUB_TOKEN`, and attaches a signed
+build provenance attestation.
+
+| Push | Tags published |
+|---|---|
+| `main` | `main`, `latest`, `sha-<short>` |
+| Tag `v1.2.3` | `1.2.3`, `1.2`, `1`, `sha-<short>` |
+
+```bash
+docker pull ghcr.io/dark-frost009/ai-data-analyst-agent:latest
+gh attestation verify oci://ghcr.io/dark-frost009/ai-data-analyst-agent:latest --owner Dark-Frost009
+```
+
+Pin a version or `sha-` tag in production rather than `latest`. A new GHCR
+package starts private: make it public under the package's settings on
+GitHub, or give the cluster an image pull secret.
+
 ---
 
 ## 🧪 Testing
@@ -915,7 +1009,8 @@ and a query that reaches the configured result limit.
 
 GitHub Actions runs automatically on every push and pull request. It executes
 the test suite with the coverage floor, builds the Docker image, starts the
-container, and waits for Docker to report it as healthy.
+container, and waits for Docker to report it as healthy. Pushes to `main` and
+version tags then publish the image to GHCR.
 
 ---
 

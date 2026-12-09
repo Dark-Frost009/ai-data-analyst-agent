@@ -1,0 +1,26 @@
+# Enforced only if your cluster's network plugin supports NetworkPolicy
+# (e.g. Calico/Cilium; `minikube start --cni=calico`). Otherwise it is ignored.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ai-data-analyst
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ai-data-analyst
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - ports:
+        - port: 8501
+          protocol: TCP
+  egress:
+    # DNS lookups.
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # HTTPS to the LLM provider (Groq). Nothing else leaves the pod.
+    - ports:
+        - port: 443
+          protocol: TCP

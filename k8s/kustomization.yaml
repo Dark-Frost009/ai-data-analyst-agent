@@ -1,0 +1,28 @@
+# Deploy everything with:  kubectl apply -k k8s/
+# The Secret is created separately so no credential ever lives in Git.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ai-data-analyst
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: ai-data-analyst-agent
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
+  - hpa.yaml
+  - networkpolicy.yaml
+
+# The image CI publishes to GHCR (see the publish-image job in
+# .github/workflows/ci.yml). Pushing a tag vX.Y.Z publishes :X.Y.Z; bump
+# newTag here to roll out a release. To run a local build instead, tag it
+# with this same name and tag and load it into minikube/kind (see README).
+images:
+  - name: ai-data-analyst-agent
+    newName: ghcr.io/dark-frost009/ai-data-analyst-agent
+    newTag: "1.1.0"
