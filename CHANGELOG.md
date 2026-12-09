@@ -4,6 +4,23 @@ All notable changes to this project are listed here. Versions follow
 [Semantic Versioning](https://semver.org/). Each release is published as
 `ghcr.io/dark-frost009/ai-data-analyst-agent:<version>`.
 
+## [Unreleased]
+
+### Added
+- `SECURITY.md`, `CONTRIBUTING.md`, issue templates and a pull request
+  template.
+- CI runs the test suite on Python 3.12 (the Docker image's version) as well
+  as 3.11.
+
+### Changed
+- README: deployment architecture diagram (#19), refreshed layout (#18) and an
+  up-to-date project structure.
+- CI runs on pull requests and on pushes to `main` and version tags only,
+  cancels superseded pull request runs and sets job timeouts.
+- Dependabot groups each ecosystem's updates into one pull request.
+- The hosted health probe reports a sleeping Streamlit Community Cloud app
+  as a warning instead of a failed run; server errors and timeouts still fail.
+
 ## [1.2.0] - 2026-12-09
 
 ### Added
@@ -24,9 +41,26 @@ All notable changes to this project are listed here. Versions follow
 - CI publishes the Docker image to GHCR on `main` and version tags (#13).
 - Kubernetes manifests (Kustomize base), `docker-compose.yml` and a
   `k8s-validate` CI job (#11).
+- Shared access-code gate for the public demo (`APP_ACCESS_PASSWORD`);
+  production fails closed without it.
+- Large CSVs are analyzed from temporary disk storage with bounded memory,
+  row, disk and time limits.
+- Conservative typed date preparation with conversion-fidelity checks.
+- Demo GIF and screenshots in the README (#8), Dependabot configuration and a
+  scheduled health probe for the hosted demo.
 
 ### Changed
+- The LLM adapter now uses Groq (default model `openai/gpt-oss-20b`) instead
+  of Amazon Bedrock.
 - Streamlit 1.68.0, clearing the pillow security advisories (#12).
 
+## [1.0.0] - 2026-09-04
+
+First public release: Streamlit app with Amazon Bedrock SQL planning, SQLGlot
+security validation, read-only DuckDB execution, session-local follow-up
+questions, a hardened Docker image and CI.
+
+[Unreleased]: https://github.com/Dark-Frost009/ai-data-analyst-agent/compare/v1.2.0...HEAD
 [1.2.0]: https://github.com/Dark-Frost009/ai-data-analyst-agent/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Dark-Frost009/ai-data-analyst-agent/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/Dark-Frost009/ai-data-analyst-agent/releases/tag/v1.0.0

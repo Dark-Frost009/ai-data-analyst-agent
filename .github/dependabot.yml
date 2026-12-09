@@ -1,16 +1,34 @@
+# Weekly dependency updates. Each ecosystem's updates arrive as one grouped
+# pull request, because main requires branches to be up to date and merging
+# many small PRs one by one means rebasing each of them.
 version: 2
 updates:
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      python-dependencies:
+        patterns: ["*"]
+    commit-message:
+      prefix: "deps"
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"
 
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      docker-base-image:
+        patterns: ["*"]
+    commit-message:
+      prefix: "deps"

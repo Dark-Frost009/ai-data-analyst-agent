@@ -1,0 +1,48 @@
+name: Bug report
+description: Something does not work as described.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Do not paste API keys, access codes or private data.
+        For security problems, use the Security tab's **Report a vulnerability** instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the question you asked and, if possible, a small synthetic CSV.
+      placeholder: |
+        1. Upload ...
+        2. Ask ...
+        3. See ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where are you running it?
+      options:
+        - Live demo (Streamlit Community Cloud)
+        - Docker / Docker Compose
+        - Kubernetes (Kustomize or Helm)
+        - From source
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release or image tag (for example 1.2.0), or a commit SHA.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error message or logs
+      render: text
