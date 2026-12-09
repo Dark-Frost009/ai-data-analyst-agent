@@ -314,6 +314,8 @@ This is a narrow safeguard, not proof of semantic correctness. It only changes a
 
 ## 🏗️ Architecture
 
+### Application pipeline
+
 The application follows a controlled pipeline that separates data processing, AI reasoning, security validation, SQL execution, and result presentation.
 
 ```text
@@ -381,6 +383,32 @@ The application follows a controlled pipeline that separates data processing, AI
                            ▼
                     Results in UI
 ```
+
+### Deployment architecture
+
+The app above is packaged once as a container image and that same image runs
+everywhere. Secrets (`GROQ_API_KEY`, `APP_ACCESS_PASSWORD`) are never baked
+into the image; each platform injects them at runtime.
+
+```mermaid
+flowchart LR
+    dev["Push to main<br/>or tag vX.Y.Z"] --> ci["GitHub Actions CI<br/>tests · OSV check · Docker health<br/>Kustomize + Helm validation"]
+    ci --> ghcr[("GHCR image<br/>ghcr.io/dark-frost009/ai-data-analyst-agent")]
+    ghcr --> docker["Docker / Compose<br/>local or single host"]
+    ghcr --> k8s["Kubernetes<br/>k8s/ Kustomize or Helm chart"]
+    dev -. "main branch" .-> cloud["Streamlit Community Cloud<br/>live demo (builds from source)"]
+    secrets["Secrets at runtime<br/>.env · K8s Secret · Cloud Secrets"] -.-> docker
+    secrets -.-> k8s
+    secrets -.-> cloud
+```
+
+| Target | How it runs | Where secrets come from |
+|---|---|---|
+| Docker / Compose | Prebuilt GHCR image or a local build | `.env` file |
+| Kubernetes | Same image via `k8s/` (Kustomize) or `charts/` (Helm), 1–3 hardened pods | Kubernetes Secret created by command |
+| Streamlit Community Cloud | Builds `app/main.py` from `main` | App **Settings → Secrets** |
+
+See [Deployment](#-deployment) for the commands.
 
 ---
 
